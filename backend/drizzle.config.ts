@@ -14,6 +14,7 @@ export default defineConfig({
     user: process.env.DB_USER || 'postgres',
     password: process.env.DB_PASSWORD || 'postgres',
     database: process.env.DB_NAME || 'app_db',
+    ssl: process.env.DB_SSL === 'true',
   },
   verbose: true,
   strict: true,

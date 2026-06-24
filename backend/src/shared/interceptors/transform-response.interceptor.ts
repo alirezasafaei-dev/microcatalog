@@ -5,6 +5,7 @@ import {
   CallHandler,
   HttpStatus,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { BaseResponseDto } from '../dto/base-response.dto';
@@ -26,7 +27,7 @@ export class TransformResponseInterceptor<T>
     next: CallHandler,
   ): Observable<TransformedResponse<T>> {
     const ctx = context.switchToHttp();
-    const response = ctx.getResponse();
+    const response = ctx.getResponse<Response>();
     const statusCode = response.statusCode || HttpStatus.OK;
 
     return next.handle().pipe(

@@ -26,6 +26,7 @@ describe('TransformResponseInterceptor', () => {
       switchToHttp: () => ({
         getResponse: () => mockResponse,
         getRequest: () => mockRequest,
+        getNext: () => ({}),
       }),
       getType: () => 'http',
       getClass: () => ({} as never),
@@ -34,7 +35,7 @@ describe('TransformResponseInterceptor', () => {
       getArgByIndex: () => null,
       switchToRpc: () => ({} as never),
       switchToWs: () => ({} as never),
-    } as ExecutionContext;
+    } as unknown as ExecutionContext;
   }
 
   function createMockCallHandler<T>(data: T): CallHandler<T> {

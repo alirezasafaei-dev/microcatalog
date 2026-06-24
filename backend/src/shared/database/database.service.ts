@@ -26,6 +26,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       user: dbConfig.username,
       password: dbConfig.password,
       database: dbConfig.database,
+      ssl: dbConfig.ssl,
       max: this.configService.get<number>('DB_POOL_SIZE', 20),
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 2000,

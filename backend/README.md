@@ -1,184 +1,115 @@
-<!-- path: backend/README.md -->
-# Backend Application
+# MicroCatalog Backend
 
-NestJS-based REST API with PostgreSQL and Redis.
+NestJS REST API foundation for MicroCatalog, backed by PostgreSQL and Drizzle ORM.
+
+## Current State
+
+Implemented baseline:
+
+- NestJS application bootstrap with global API prefix `api/v1`
+- Swagger at `/api/v1/docs`
+- global validation pipe, response envelope, and exception filters
+- PostgreSQL `DatabaseService` using Drizzle
+- MVP database schema baseline and initial migration
+- health endpoints:
+  - `GET /api/v1/health/live`
+  - `GET /api/v1/health/ready`
+- unit tests for health, database service wiring, and response transformation
+
+Not implemented yet:
+
+- authentication/session APIs
+- category/product/media controllers and services
+- public catalog APIs
+- Redis-backed behavior
 
 ## Tech Stack
 
-- **Framework**: NestJS 10.x
-- **Language**: TypeScript 5.x
-- **Database**: PostgreSQL 16 with Drizzle ORM
-- **Cache**: Redis 7
-- **Validation**: class-validator, class-transformer
-- **Documentation**: Swagger/OpenAPI
-- **Security**: Helmet, CORS, bcrypt
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js >= 20.x
-- pnpm >= 8.x
+- NestJS 10
+- TypeScript 5
 - PostgreSQL 16
-- Redis 7
+- Drizzle ORM / Drizzle Kit
+- Jest
+- Swagger/OpenAPI
+- Helmet, CORS, compression
 
-### Installation
+## Commands
+
+Run from the repository root:
+
 ```bash
-# Install dependencies
-pnpm install
+pnpm --filter @microcatalog/backend dev
+pnpm --filter @microcatalog/backend build
+pnpm --filter @microcatalog/backend lint
+pnpm --filter @microcatalog/backend type-check
+pnpm --filter @microcatalog/backend test
+```
 
-# Setup environment
-cp .env.example .env
+Database commands:
 
-### Database Setup
+```bash
+pnpm --filter @microcatalog/backend db:generate
+pnpm --filter @microcatalog/backend db:migrate
+pnpm --filter @microcatalog/backend db:studio
+```
 
-bash
-# Generate migration from schema
-pnpm db:generate
+## Database
 
-# Run migrations
-pnpm db:migrate
+Schema source:
 
-# Open Drizzle Studio (database GUI)
-pnpm db:studio
+- `src/shared/database/schema/index.ts`
 
-# Seed database (optional)
-pnpm db:seed
+Initial migration:
 
-### Development
+- `src/shared/database/migrations/0000_wakeful_nightshade.sql`
 
-bash
-# Start in development mode
-pnpm start:dev
+The current schema baseline includes:
 
-# Start in watch mode
-pnpm start:debug
+- users
+- merchants and merchant settings
+- OTP challenges and sessions
+- categories
+- products and product status history
+- media upload sessions, media objects, and product media
+- audit events
 
-# Build for production
-pnpm build
+For local Docker PostgreSQL, port `5432` may already be occupied. In that case:
 
-# Start production build
-pnpm start:prod
+```bash
+DB_PORT=55432 docker compose up -d postgres
+DB_HOST=localhost DB_PORT=55432 DB_USER=postgres DB_PASSWORD=postgres DB_NAME=app_db DB_SSL=false pnpm --filter @microcatalog/backend db:migrate
+```
 
-## Project Structure
+## Environment
 
+See `backend/.env.example`.
 
-src/
-├── modules/              # Feature modules
-│   └── (future modules)
-├── shared/              # Shared resources
-│   ├── database/        # Database configuration & schemas
-│   ├── filters/         # Exception filters
-│   ├── interceptors/    # Response interceptors
-│   ├── decorators/      # Custom decorators
-│   ├── dto/            # Data Transfer Objects
-│   ├── types/          # TypeScript types
-│   ├── enums/          # Enumerations
-│   └── utils/          # Utility functions
-├── config/             # Configuration files
-├── app.module.ts       # Root module
-└── main.ts            # Application entry point
+Important variables:
 
-## Available Scripts
+- `PORT`
+- `API_PREFIX`
+- `DB_HOST`
+- `DB_PORT`
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_NAME`
+- `DATABASE_URL`
+- `DB_SSL`
+- `CORS_ORIGIN`
+- `JWT_SECRET`
 
-bash
-pnpm start              # Start application
-pnpm start:dev          # Start in development mode
-pnpm start:debug        # Start in debug mode
-pnpm start:prod         # Start production build
+## Health
 
-pnpm build              # Build application
-pnpm lint               # Lint code
-pnpm test               # Run unit tests
-pnpm test:e2e           # Run E2E tests
-pnpm test:cov           # Generate coverage report
+Liveness:
 
-pnpm db:generate        # Generate migration
-pnpm db:migrate         # Run migrations
-pnpm db:studio          # Open Drizzle Studio
-pnpm db:seed            # Seed database
+```http
+GET /api/v1/health/live
+```
 
-## API Documentation
+Readiness:
 
-Swagger documentation is available at:
-- http://localhost:3001/api/docs
+```http
+GET /api/v1/health/ready
+```
 
-## Environment Variables
-
-See `.env.example` for all available environment variables.
-
-Key variables:
-- `DATABASE_URL`: PostgreSQL connection string
-- `REDIS_URL`: Redis connection string
-- `JWT_SECRET`: Secret key for JWT tokens
-- `CORS_ORIGIN`: Allowed CORS origins
-
-## Testing
-
-bash
-# Unit tests
-pnpm test
-
-# E2E tests
-pnpm test:e2e
-
-# Test coverage
-pnpm test:cov
-
-# Watch mode
-pnpm test:watch
-
-## Database Migrations
-
-bash
-# Create new migration
-pnpm db:generate
-
-# Apply migrations
-pnpm db:migrate
-
-# Rollback (manual - edit migration file)
-# Then run: pnpm db:migrate
-
-## Security
-
-- Helmet for HTTP headers security
-- CORS configuration
-- Input validation with class-validator
-- Password hashing with bcrypt (12 rounds)
-- JWT authentication (to be implemented)
-
-## Error Handling
-
-All errors are handled by global exception filters:
-- `AllExceptionsFilter`: Catches all unhandled exceptions
-- `HttpExceptionFilter`: Handles HTTP exceptions
-
-Response format:
-json
-{
-  "success": false,
-  "error": {
-"code": "ERROR_CODE",
-"message": "Error message",
-"details": {}
-  },
-  "timestamp": "2026-04-26T12:00:00.000Z",
-  "path": "/api/v1/endpoint"
-}
-
-## Response Format
-
-All successful responses follow this format:
-json
-{
-  "success": true,
-  "data": {},
-  "timestamp": "2026-04-26T12:00:00.000Z",
-  "path": "/api/v1/endpoint"
-}
-
-## Contributing
-
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for development guidelines.
-
+Readiness checks database connectivity and returns `503` when dependencies are unavailable.

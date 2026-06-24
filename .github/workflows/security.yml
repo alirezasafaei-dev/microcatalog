@@ -39,7 +39,7 @@ jobs:
         run: pnpm audit --filter @microcatalog/backend --audit-level high
 
       - name: Audit frontend (high+critical)
-        run: pnpm audit --filter @microcatalog/frontend --audit-level high
+        run: pnpm audit --filter frontend --audit-level high
 
   trivy-fs:
     name: Trivy FS Scan

@@ -1,34 +1,56 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { DatabaseService } from './database.service';
 import { DatabaseModule } from './database.module';
 import databaseConfig from '../../config/database.config';
-import { envValidationSchema } from '../../config/env.validation';
+
+const mockDb = {
+  select: jest.fn(),
+  insert: jest.fn(),
+  execute: jest.fn().mockResolvedValue([{ alive: 1 }]),
+  query: {
+    users: {},
+  },
+};
+
+const mockPool = {
+  on: jest.fn(),
+  query: jest.fn().mockResolvedValue({ rows: [{ alive: 1 }] }),
+  end: jest.fn().mockResolvedValue(undefined),
+};
+
+jest.mock('pg', () => ({
+  Pool: jest.fn(() => mockPool),
+}));
+
+jest.mock('drizzle-orm/node-postgres', () => ({
+  drizzle: jest.fn(() => mockDb),
+}));
 
 describe('DatabaseService', () => {
   let service: DatabaseService;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+
     const module: TestingModule = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
           isGlobal: true,
-          envFilePath: '.env.test',
           load: [databaseConfig],
-          validationSchema: envValidationSchema,
           ignoreEnvFile: true,
-          ignoreEnvVars: false,
         }),
         DatabaseModule,
       ],
     }).compile();
 
     service = module.get<DatabaseService>(DatabaseService);
+    await service.onModuleInit();
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     if (service) {
-      // Drizzle does not expose a direct disconnect; pool closes on app shutdown
+      await service.onModuleDestroy();
     }
   });
 
@@ -44,7 +66,7 @@ describe('DatabaseService', () => {
   });
 
   it('should execute a raw health-check query', async () => {
-    const result = await service.getDb().execute('SELECT 1 AS alive');
+    const result = await service.getDb().execute('SELECT 1 AS alive' as never);
     expect(result).toBeDefined();
   });
 

@@ -55,8 +55,11 @@ The current repository is at the foundation stage:
 
 - base monorepo structure exists
 - architecture direction is defined
+- backend quality baseline passes locally
+- initial Drizzle migration exists for MVP core entities
+- health endpoints exist for liveness and readiness
 - roadmap and commercialization potential are clear
-- public-facing documentation needed stronger framing and is now being aligned
+- product features such as auth, product management, and public catalog are still pending
 
 ## Quick Start
 
@@ -112,6 +115,17 @@ pnpm dev:backend
 pnpm dev:frontend
 pnpm build:backend
 pnpm build:frontend
+```
+
+Current verified checks:
+
+```bash
+pnpm --filter @microcatalog/backend type-check
+pnpm --filter @microcatalog/backend lint
+pnpm --filter @microcatalog/backend test -- --runInBand
+pnpm --filter @microcatalog/backend build
+pnpm --filter frontend lint
+pnpm --filter frontend build
 ```
 
 ## Project Role in Portfolio

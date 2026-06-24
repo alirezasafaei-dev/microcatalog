@@ -14,6 +14,13 @@ export class ApiErrorDto {
 }
 
 export class BaseResponseDto<T> {
+  constructor(data?: T, meta?: unknown) {
+    this.success = true;
+    this.data = data;
+    this.meta = meta;
+    this.timestamp = new Date().toISOString();
+  }
+
   @ApiProperty()
   success: boolean;
 
@@ -22,6 +29,9 @@ export class BaseResponseDto<T> {
 
   @ApiProperty({ type: ApiErrorDto, required: false })
   error?: ApiErrorDto;
+
+  @ApiProperty({ required: false })
+  meta?: unknown;
 
   @ApiProperty()
   timestamp: string;

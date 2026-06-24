@@ -1008,7 +1008,134 @@ This sequence minimizes blocking dependencies and enables earlier end-to-end val
 
 ---
 
-## 18. Definition of MVP Complete
+## 18. Current Execution Status
+
+**Updated:** 2026-06-24
+
+This status reflects the actual repository state, not only the intended architecture.
+
+| Phase | Status | Reality |
+|---|---|---|
+| Phase A — Foundations | Mostly Complete | Monorepo, docs, Docker Compose, CI files, NestJS scaffold, Next.js scaffold, shared backend utilities, dependency install, local quality gates, initial MVP migration, and health endpoints exist. Remote CI still needs verification after push. |
+| Phase B — Auth and Access | Not Started | No auth/session module, OTP flow, role guard, or protected admin route exists in product code. |
+| Phase C — Catalog Structure | Not Started | Category schema, APIs, admin UI, and public category list are not implemented. |
+| Phase D — Core Commerce Content | Not Started | Product, media, publish/archive, and merchant-facing management flows are not implemented. |
+| Phase E — Public Read Experience | Not Started | Frontend currently shows only a generic welcome page; no public catalog route exists. |
+| Phase F — Hardening | Partial | Helmet, CORS, validation pipe, filters, response envelope, and health checks exist; product-level authorization, rate limiting, structured logging, and audit coverage are missing. |
+| Phase G — Productionization | Partial | Docker and runbook documents exist; deploy path is not validated against a working MVP. |
+
+### Immediate Blockers
+
+- Product modules for auth, category, product, media, and public catalog are not present.
+- Remote CI execution should be verified after pushing the current baseline.
+
+---
+
+## 19. Updated MVP Roadmap
+
+### Step 1 — Make the Baseline Buildable
+
+Objective: turn the current scaffold into a verified engineering baseline.
+
+Required outcomes:
+- dependencies install cleanly with `pnpm install`
+- backend type-check, tests, lint, and build run successfully
+- frontend lint and build run successfully
+- env validation and database tests are internally consistent
+- CI/security package filters match actual package names
+
+Acceptance:
+- `pnpm lint`, `pnpm test`, and `pnpm build` either pass or have documented MVP-blocking failures
+- no test relies on symbols that do not exist
+
+Current result:
+- local backend type-check, lint, test, and build pass
+- local frontend lint and build pass
+- initial Drizzle migration applies successfully against local PostgreSQL on `DB_PORT=55432`
+
+### Step 2 — Complete Database and Shared Backend Foundation
+
+Objective: make the backend ready for product modules.
+
+Required outcomes:
+- MVP schemas for users/session, merchant/profile, category, product, media, and product status are added
+- Drizzle migration generation and migration execution are verified
+- health endpoint is implemented
+- response/error format is aligned with API standards
+
+Acceptance:
+- clean database can be created from migrations
+- health endpoint returns stable service/database status
+- shared DTO/filter/interceptor behavior is covered by focused tests
+
+Current result:
+- MVP baseline schemas and initial migration exist
+- `GET /api/v1/health/live` and `GET /api/v1/health/ready` are implemented
+- health service has focused unit tests
+
+### Step 3 — Implement Auth and Admin Access
+
+Objective: enable a seller/admin to securely access management APIs.
+
+Required outcomes:
+- MVP login/OTP or accepted auth baseline is implemented according to API contract
+- session retrieval and logout exist
+- admin route protection exists
+- user/profile endpoint exists
+
+Acceptance:
+- unauthenticated requests are rejected on admin routes
+- authenticated session can access profile and admin endpoints
+- auth happy-path and failure-path tests exist
+
+### Step 4 — Implement Catalog Management
+
+Objective: allow the seller/admin to manage catalog structure and content.
+
+Required outcomes:
+- category create/update/list APIs
+- product create/list/detail/update APIs
+- product publish/archive flow
+- MVP validation rules for product title, price, status, and category
+
+Acceptance:
+- admin can create category, create product, publish product, and see it in public read APIs
+- invalid state transitions and invalid input are rejected consistently
+
+### Step 5 — Implement Public Catalog Experience
+
+Objective: deliver the first visible user value.
+
+Required outcomes:
+- public catalog list route/API
+- public product detail route/API
+- category filtering
+- mobile-first frontend catalog page
+- simple inquiry/contact CTA
+
+Acceptance:
+- a mobile user can open a seller catalog, filter products, view product details, and contact/inquire
+- public endpoints expose only published content
+
+### Step 6 — Add Media, Hardening, and Production Readiness
+
+Objective: make MVP acceptable for controlled launch.
+
+Required outcomes:
+- media upload/delete flow within MVP limits
+- input/error hardening across P0 APIs
+- structured logging and basic audit coverage
+- Docker production path validated
+- deployment/runbook updated from actual commands
+
+Acceptance:
+- P0 APIs have unit/integration coverage
+- production compose/build path is tested
+- runbook reflects the actual deploy and rollback process
+
+---
+
+## 20. Definition of MVP Complete
 
 The MVP is complete when all launch-critical backlog items satisfy:
 
@@ -1023,7 +1150,7 @@ The MVP is complete when all launch-critical backlog items satisfy:
 
 ---
 
-## 19. Final Scope Control Rule
+## 21. Final Scope Control Rule
 
 Any new request must be evaluated against these questions before entering MVP:
 1. does it unblock launch-critical user value?

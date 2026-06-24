@@ -11,6 +11,11 @@ import { Request, Response } from 'express';
 import { ApiResponse } from '../types/response.types';
 import { ErrorCode } from '../enums/error-codes.enum';
 
+interface HttpExceptionBody {
+  message?: string | string[];
+  [key: string]: unknown;
+}
+
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -23,17 +28,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const exceptionResponse = exception.getResponse();
 
     const errorCode = this.mapStatusToErrorCode(status);
+    const responseBody =
+      typeof exceptionResponse === 'object'
+        ? (exceptionResponse as HttpExceptionBody)
+        : undefined;
     const message =
       typeof exceptionResponse === 'string'
         ? exceptionResponse
-        : (exceptionResponse as any).message || exception.message;
+        : responseBody?.message ?? exception.message;
 
     const errorResponse: ApiResponse = {
       success: false,
       error: {
         code: errorCode,
         message: Array.isArray(message) ? message.join(', ') : message,
-        details: typeof exceptionResponse === 'object' ? exceptionResponse : undefined,
+        details: responseBody,
       },
       timestamp: new Date().toISOString(),
       path: request.url,
@@ -47,7 +56,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json(errorResponse);
   }
 
-  private mapStatusToErrorCode(status: number): ErrorCode {
+  private mapStatusToErrorCode(status: HttpStatus): ErrorCode {
     switch (status) {
       case HttpStatus.UNAUTHORIZED:
         return ErrorCode.UNAUTHORIZED;

@@ -16,6 +16,10 @@ export class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  DB_USER?: string;
+
+  @IsOptional()
+  @IsString()
   DB_USERNAME?: string;
 
   @IsOptional()
@@ -29,6 +33,10 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   DB_POOL_SIZE?: string;
+
+  @IsOptional()
+  @IsString()
+  DB_SSL?: string;
 
   @IsOptional()
   @IsNumber()
