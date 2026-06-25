@@ -1010,14 +1010,14 @@ This sequence minimizes blocking dependencies and enables earlier end-to-end val
 
 ## 18. Current Execution Status
 
-**Updated:** 2026-06-24
+**Updated:** 2026-06-25
 
 This status reflects the actual repository state, not only the intended architecture.
 
 | Phase | Status | Reality |
 |---|---|---|
 | Phase A — Foundations | Mostly Complete | Monorepo, docs, Docker Compose, CI files, NestJS scaffold, Next.js scaffold, shared backend utilities, dependency install, local quality gates, initial MVP migration, and health endpoints exist. Remote CI still needs verification after push. |
-| Phase B — Auth and Access | Not Started | No auth/session module, OTP flow, role guard, or protected admin route exists in product code. |
+| Phase B — Auth and Access | In Progress | Initial OTP/session module exists, including request/verify, bearer guard, session lookup, and logout. It still needs SMS provider abstraction, audit events, integration/API tests, seller profile endpoint, and production hardening. |
 | Phase C — Catalog Structure | Not Started | Category schema, APIs, admin UI, and public category list are not implemented. |
 | Phase D — Core Commerce Content | Not Started | Product, media, publish/archive, and merchant-facing management flows are not implemented. |
 | Phase E — Public Read Experience | Not Started | Frontend currently shows only a generic welcome page; no public catalog route exists. |
@@ -1026,7 +1026,9 @@ This status reflects the actual repository state, not only the intended architec
 
 ### Immediate Blockers
 
-- Product modules for auth, category, product, media, and public catalog are not present.
+- Auth module exists but must be hardened before it becomes the stable base for protected MVP APIs.
+- Category, product, media, and public catalog modules are not present.
+- Frontend test gate is currently blocked by a missing local Jest dependency/config.
 - Remote CI execution should be verified after pushing the current baseline.
 
 ---
@@ -1073,20 +1075,22 @@ Current result:
 - `GET /api/v1/health/live` and `GET /api/v1/health/ready` are implemented
 - health service has focused unit tests
 
-### Step 3 — Implement Auth and Admin Access
+### Step 3 — Complete Auth and Seller Access
 
-Objective: enable a seller/admin to securely access management APIs.
+Objective: turn the initial auth slice into a production-ready seller access baseline for management APIs.
 
 Required outcomes:
-- MVP login/OTP or accepted auth baseline is implemented according to API contract
-- session retrieval and logout exist
-- admin route protection exists
+- OTP request/verify is hardened with SMS provider abstraction and safe logging
+- session retrieval and logout exist with integration/API test coverage
+- seller route protection exists and scopes access by merchant
 - user/profile endpoint exists
+- auth audit events are recorded without secrets
 
 Acceptance:
-- unauthenticated requests are rejected on admin routes
-- authenticated session can access profile and admin endpoints
+- unauthenticated requests are rejected on protected seller routes
+- authenticated session can access profile and seller endpoints
 - auth happy-path and failure-path tests exist
+- OTP values and raw tokens are never exposed in API responses or logs
 
 ### Step 4 — Implement Catalog Management
 
@@ -1161,3 +1165,9 @@ Any new request must be evaluated against these questions before entering MVP:
 If the answer is no, it must be deferred from MVP.
 
 This rule protects delivery focus and prevents scope creep.
+
+---
+
+## 22. Execution Task Board
+
+The actionable task board for the remaining roadmap is maintained in `docs/22-mvp-execution-plan.md`. That document is the current source for sprint-sized tasks, task IDs, priorities, acceptance criteria, and the recommended next sprint order.
