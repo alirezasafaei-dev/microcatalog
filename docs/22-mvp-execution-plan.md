@@ -26,7 +26,7 @@
 
 ### Known Gaps
 
-- Frontend test script is not executable because `frontend` declares a `jest` script without a local Jest dependency/config.
+- Frontend test script now runs with a minimal Jest dependency and `--passWithNoTests`; meaningful UI tests are still pending.
 - Auth slice still needs production hardening: SMS provider abstraction, audit events, deterministic test seams, and integration/API tests.
 - No seller profile endpoint, category API, product API, media flow, public catalog API, or real catalog UI exists yet.
 - Deployment path is documented but not validated against a working MVP.
@@ -50,11 +50,11 @@
 
 ### M0 — Quality Gate Repair
 
-| ID | Priority | Task | Scope | Acceptance Criteria |
-|---|---|---|---|---|
-| M0-T1 | P0 | Fix frontend test gate | Add minimal frontend test dependencies/config or replace the script with a documented no-test placeholder until UI tests exist. | `pnpm --filter frontend test` exits successfully and CI no longer fails because `jest` is missing. |
-| M0-T2 | P0 | Add root quality command documentation | Document exact local commands for backend/frontend lint, test, type-check, and build. | README or docs list commands that match package scripts and current workspace names. |
-| M0-T3 | P0 | Verify clean migration path | Run migrations from an empty local database and document any required env values. | A clean DB can be created from migrations and verification steps are recorded. |
+| ID | Status | Priority | Task | Scope | Acceptance Criteria |
+|---|---|---|---|---|---|
+| M0-T1 | Done | P0 | Fix frontend test gate | Add minimal frontend test dependencies/config or replace the script with a documented no-test placeholder until UI tests exist. | `pnpm --filter frontend test` exits successfully and CI no longer fails because `jest` is missing. |
+| M0-T2 | Todo | P0 | Add root quality command documentation | Document exact local commands for backend/frontend lint, test, type-check, and build. | README or docs list commands that match package scripts and current workspace names. |
+| M0-T3 | Todo | P0 | Verify clean migration path | Run migrations from an empty local database and document any required env values. | A clean DB can be created from migrations and verification steps are recorded. |
 
 ### M1 — Auth and Seller Access
 
@@ -106,11 +106,10 @@
 
 ## 5. Recommended Next Sprint
 
-1. **M0-T1** — fix frontend test gate so monorepo `pnpm test` is reliable.
-2. **M1-T1** — harden OTP request with provider abstraction and test seams.
-3. **M1-T2** — add auth integration/API tests before building dependent endpoints.
-4. **M1-T3** — add seller profile endpoint to complete the first protected user-facing slice.
-5. **M2-T1** — begin category management once auth gates are stable.
+1. **M1-T1** — harden OTP request with provider abstraction and test seams.
+2. **M1-T2** — add auth integration/API tests before building dependent endpoints.
+3. **M1-T3** — add seller profile endpoint to complete the first protected user-facing slice.
+4. **M2-T1** — begin category management once auth gates are stable.
 
 ---
 

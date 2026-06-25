@@ -128,11 +128,11 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 
 ### فوری
 
-1. تثبیت quality gate frontend test و رفع مشکل `jest` گمشده.
-2. hardening احراز هویت اولیه: SMS provider abstraction، audit، test seams و integration/API tests.
-3. ساخت endpoint پروفایل seller (`GET /me`).
-4. شروع category management API.
-5. افزودن تست‌های integration برای مسیرهای P0.
+1. hardening احراز هویت اولیه: SMS provider abstraction، audit، test seams و integration/API tests.
+2. ساخت endpoint پروفایل seller (`GET /me`).
+3. شروع category management API.
+4. افزودن تست‌های integration برای مسیرهای P0.
+5. اضافه کردن تست‌های واقعی frontend پس از شکل‌گیری UI catalog.
 
 ### کوتاه‌مدت
 
