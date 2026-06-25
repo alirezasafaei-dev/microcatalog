@@ -1,7 +1,7 @@
 # گزارش واقعیت کد - MicroCatalog
 
-**تاریخ به‌روزرسانی:** 2026-06-24  
-**وضعیت:** 🟡 Foundation پایدار، قبل از قابلیت‌های اصلی MVP  
+**تاریخ به‌روزرسانی:** 2026-06-25
+**وضعیت:** 🟡 Foundation پایدار، Auth اولیه در حال تکمیل
 **فاز:** آماده‌سازی MVP، قبل از پیاده‌سازی قابلیت‌های اصلی محصول
 
 ---
@@ -15,7 +15,7 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 - backend با NestJS راه‌اندازی شده و زیرساخت مشترک، health endpoint و migration اولیه MVP دارد.
 - frontend با Next.js راه‌اندازی شده اما هنوز تجربه catalog واقعی ندارد.
 - مستندات معماری، API contract، امنیت، تست، deployment و backlog بسیار کامل‌تر از کد هستند.
-- قابلیت‌های رفتاری MVP مانند auth، seller profile، category/product API، media flow و public catalog هنوز پیاده‌سازی نشده‌اند.
+- auth/session اولیه در backend شروع شده است، اما seller profile، category/product API، media flow و public catalog هنوز پیاده‌سازی نشده‌اند.
 - وابستگی‌های local نصب شده‌اند و quality gateهای پایه backend/frontend در محیط فعلی پاس می‌شوند.
 
 نتیجه عملی: پروژه اکنون baseline فنی قابل build/test دارد، اما هنوز محصول قابل استفاده محسوب نمی‌شود.
@@ -42,6 +42,7 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 - health module با endpointهای `/api/v1/health/live` و `/api/v1/health/ready` وجود دارد.
 - response interceptor، exception filters، DTOهای pagination و base response وجود دارند.
 - Swagger در bootstrap فعال شده است.
+- auth/session اولیه شامل OTP request/verify، bearer guard، session lookup و logout اضافه شده است؛ این بخش هنوز به provider abstraction، audit و integration/API tests نیاز دارد.
 - type-check، lint، test و build برای backend در محیط فعلی پاس شده‌اند.
 
 #### Frontend
@@ -62,9 +63,8 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 
 موارد زیر هنوز در کد محصول پیاده‌سازی نشده‌اند:
 
-- authentication و session management
-- role/access control
-- seller/admin profile
+- production-hardening احراز هویت و session management
+- seller profile و role/access control
 - category management
 - product CRUD
 - publish/archive flow
@@ -92,7 +92,7 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 
 ### ریسک‌های فوری
 
-1. **نبود APIهای محصولی:** هیچ controller/service محصولی برای auth، catalog یا product وجود ندارد.
+1. **کامل نبودن APIهای محصولی:** auth اولیه وجود دارد، اما catalog/product و profile هنوز controller/service محصولی کامل ندارند.
 2. **نبود frontend تجربه محصول:** UI فعلی فقط scaffold است.
 3. **شکاف مستندات و رفتار محصول:** مستندات scope کامل MVP را توصیف می‌کنند، اما رفتارهای اصلی هنوز ساخته نشده‌اند.
 4. **نیاز به اعتبارسنجی CI remote:** quality gateها local پاس شده‌اند، اما اجرای GitHub Actions هنوز باید روی remote تأیید شود.
@@ -115,12 +115,12 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 | Architecture documentation | ✅ کامل | 85% |
 | Repository foundation | ✅ قابل اتکا | 70% |
 | Backend infrastructure | 🟡 نسبی | 55% |
-| Backend product APIs | 🔴 شروع‌نشده | 5% |
+| Backend product APIs | 🟡 شروع‌شده | 12% |
 | Database schema/migrations | 🟡 baseline اولیه | 45% |
 | Frontend product UI | 🔴 شروع‌نشده | 5% |
 | Testing baseline | 🟡 محدود | 30% |
 | Deployment readiness | 🟡 مستند، نه اعتبارسنجی‌شده | 35% |
-| MVP overall | 🔴 قبل از محصول قابل استفاده | 25–30% |
+| MVP overall | 🔴 قبل از محصول قابل استفاده | 30–35% |
 
 ---
 
@@ -128,17 +128,17 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 
 ### فوری
 
-1. پیاده‌سازی authentication و session baseline.
-2. ساخت اولین controller/service محصولی برای profile/session.
+1. hardening احراز هویت اولیه: SMS provider abstraction، audit، test seams و integration/API tests.
+2. ساخت endpoint پروفایل seller (`GET /me`).
 3. شروع category management API.
-4. اتصال CI به quality gateهای frontend در کنار backend.
-5. افزودن تست‌های integration برای مسیرهای P0.
+4. افزودن تست‌های integration برای مسیرهای P0.
+5. اضافه کردن تست‌های واقعی frontend پس از شکل‌گیری UI catalog.
 
 ### کوتاه‌مدت
 
-1. پیاده‌سازی authentication و session baseline.
-2. تکمیل schemaهای merchant/profile/category/product/media.
-3. ساخت APIهای admin برای category و product.
+1. تکمیل authentication و session baseline تا سطح production-ready MVP.
+2. تکمیل endpointهای merchant/profile/category/product/media.
+3. ساخت APIهای seller/admin برای category و product.
 4. ساخت APIهای public برای catalog list/detail.
 5. ایجاد UI موبایل‌اول برای public catalog.
 
@@ -163,4 +163,10 @@ MicroCatalog از نظر جهت محصول، معماری، مستندات و س
 3. بعد از مشاهده catalog واقعی روی موبایل، media، hardening و deployment را کامل کنید.
 4. قابلیت‌هایی مثل analytics، reviews، messaging، multi-seller پیشرفته و search پیچیده را تا بعد از MVP عقب بیندازید.
 
-**جمع‌بندی:** MicroCatalog ایده و معماری روشن و baseline فنی قابل build/test دارد، اما در تاریخ 2026-06-24 هنوز قبل از قابلیت‌های اصلی MVP است. معیار موفقیت فاز بعدی، داشتن یک مسیر قابل اجرای end-to-end برای catalog فروشنده است، نه افزایش scope یا افزودن قابلیت‌های پیشرفته.
+**جمع‌بندی:** MicroCatalog ایده و معماری روشن و baseline فنی قابل build/test دارد، اما در تاریخ 2026-06-25 هنوز قبل از محصول قابل استفاده است. معیار موفقیت فاز بعدی، داشتن یک مسیر قابل اجرای end-to-end برای catalog فروشنده است، نه افزایش scope یا افزودن قابلیت‌های پیشرفته.
+
+---
+
+## 8. برنامه اجرایی جدید
+
+برنامه اجرایی task-level برای ادامه مسیر در `docs/22-mvp-execution-plan.md` اضافه شده است. این سند milestoneها، task IDها، اولویت‌ها، acceptance criteria و ترتیب sprint بعدی را مشخص می‌کند.

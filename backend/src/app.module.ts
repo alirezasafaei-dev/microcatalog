@@ -4,6 +4,7 @@ import databaseConfig from './config/database.config';
 import { DatabaseModule } from './shared/database/database.module';
 import { validate } from './config/env.validation';
 import { HealthModule } from './modules/health/health.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { HealthModule } from './modules/health/health.module';
     }),
     DatabaseModule,
     HealthModule,
+    AuthModule,
   ],
   controllers: [],
   providers: [],
