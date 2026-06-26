@@ -5,3 +5,8 @@ export const CurrentMerchant = createParamDecorator((_: unknown, ctx: ExecutionC
   const request = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
   return request.currentMerchant;
 });
+
+export const CurrentBearerToken = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
+  const request = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
+  return request.bearerToken;
+});

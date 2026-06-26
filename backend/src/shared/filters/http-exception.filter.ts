@@ -29,13 +29,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const errorCode = this.mapStatusToErrorCode(status);
     const responseBody =
-      typeof exceptionResponse === 'object'
-        ? (exceptionResponse as HttpExceptionBody)
-        : undefined;
+      typeof exceptionResponse === 'object' ? (exceptionResponse as HttpExceptionBody) : undefined;
     const message =
       typeof exceptionResponse === 'string'
         ? exceptionResponse
-        : responseBody?.message ?? exception.message;
+        : (responseBody?.message ?? exception.message);
 
     const errorResponse: ApiResponse = {
       success: false,

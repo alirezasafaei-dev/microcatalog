@@ -1,8 +1,11 @@
-import { Body, Controller, Get, Headers, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiUnauthorizedResponse, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
-import { CurrentMerchant as CurrentMerchantDecorator } from './current-merchant.decorator';
+import {
+  CurrentBearerToken,
+  CurrentMerchant as CurrentMerchantDecorator,
+} from './current-merchant.decorator';
 import { RequestOtpDto } from './dto/request-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { CurrentMerchant } from './auth.types';
@@ -53,7 +56,7 @@ export class AuthController {
   @ApiOkResponse({ type: LogoutResponseDto })
   @ApiUnauthorizedResponse({ description: 'Missing, invalid, expired, or revoked bearer token' })
   @UseGuards(AuthGuard)
-  logout(@Headers('authorization') authorization: string) {
-    return this.authService.logout(authorization.split(' ')[1]);
+  logout(@CurrentBearerToken() token: string) {
+    return this.authService.logout(token);
   }
 }

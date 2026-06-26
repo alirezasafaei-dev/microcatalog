@@ -120,28 +120,32 @@ For MVP:
 
 ### 3.3 Session Transport
 
-Authentication state is transported using secure HTTP-only cookie.
+The implemented MVP currently transports sessions with bearer tokens returned by OTP verification. Protected API clients must send the token in the `Authorization` header.
 
-Required cookie properties in production:
+```http
+Authorization: Bearer <token>
+```
+
+Production web-client hardening may move token storage to secure HTTP-only cookies. If enabled, cookie properties must include:
 - `HttpOnly`
 - `Secure`
 - `SameSite=Lax` or stricter if compatible
 - domain configured explicitly
 
-API clients must send credentials.
+Frontend bearer request example:
 
-Frontend request example:
-ts
+```ts
 fetch("https://api.example.com/api/v1/auth/session", {
   method: "GET",
-  credentials: "include"
+  headers: { Authorization: `Bearer ${token}` },
 });
+```
 
 ---
 
 ### 3.4 Implemented MVP Auth Endpoints
 
-Current backend implementation uses bearer tokens returned by OTP verification. Cookie storage remains a later web-client hardening step.
+Current backend implementation uses the bearer-token transport described above. Cookie storage remains a later web-client hardening step.
 
 ### Request OTP
 

@@ -12,14 +12,10 @@ describe('TransformResponseInterceptor', () => {
       providers: [TransformResponseInterceptor],
     }).compile();
 
-    interceptor = module.get<TransformResponseInterceptor<unknown>>(
-      TransformResponseInterceptor,
-    );
+    interceptor = module.get<TransformResponseInterceptor<unknown>>(TransformResponseInterceptor);
   });
 
-  function createMockContext(
-    statusCode: number = HttpStatus.OK,
-  ): ExecutionContext {
+  function createMockContext(statusCode: number = HttpStatus.OK): ExecutionContext {
     const mockResponse = { statusCode };
     const mockRequest = {};
     return {
@@ -29,12 +25,12 @@ describe('TransformResponseInterceptor', () => {
         getNext: () => ({}),
       }),
       getType: () => 'http',
-      getClass: () => ({} as never),
-      getHandler: () => ({} as never),
+      getClass: () => ({}) as never,
+      getHandler: () => ({}) as never,
       getArgs: () => [],
       getArgByIndex: () => null,
-      switchToRpc: () => ({} as never),
-      switchToWs: () => ({} as never),
+      switchToRpc: () => ({}) as never,
+      switchToWs: () => ({}) as never,
     } as unknown as ExecutionContext;
   }
 
@@ -87,10 +83,7 @@ describe('TransformResponseInterceptor', () => {
 
   it('should pass through already-formatted BaseResponseDto', (done) => {
     const context = createMockContext(HttpStatus.CREATED);
-    const dto = new BaseResponseDto(
-      { id: 42 },
-      { page: 1, limit: 10 },
-    );
+    const dto = new BaseResponseDto({ id: 42 }, { page: 1, limit: 10 });
     const handler = createMockCallHandler(dto);
 
     interceptor.intercept(context, handler).subscribe({

@@ -5,6 +5,7 @@ import { CurrentMerchant } from './auth.types';
 
 export interface AuthenticatedRequest extends Request {
   currentMerchant?: CurrentMerchant;
+  bearerToken?: string;
 }
 
 @Injectable()
@@ -18,6 +19,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Missing bearer token');
     }
 
+    request.bearerToken = token;
     request.currentMerchant = await this.authService.getCurrentSession(token);
     return true;
   }
