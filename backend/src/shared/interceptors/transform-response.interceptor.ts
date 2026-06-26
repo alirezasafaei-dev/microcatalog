@@ -19,13 +19,8 @@ interface TransformedResponse<T> {
 }
 
 @Injectable()
-export class TransformResponseInterceptor<T>
-  implements NestInterceptor<T, TransformedResponse<T>>
-{
-  intercept(
-    context: ExecutionContext,
-    next: CallHandler,
-  ): Observable<TransformedResponse<T>> {
+export class TransformResponseInterceptor<T> implements NestInterceptor<T, TransformedResponse<T>> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<TransformedResponse<T>> {
     const ctx = context.switchToHttp();
     const response = ctx.getResponse<Response>();
     const statusCode = response.statusCode || HttpStatus.OK;

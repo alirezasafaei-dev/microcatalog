@@ -81,9 +81,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       }
     },
@@ -155,12 +153,8 @@
           "name": "merchant_settings_merchant_id_merchants_id_fk",
           "tableFrom": "merchant_settings",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "merchant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merchant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -271,16 +265,12 @@
         "merchants_phone_unique": {
           "name": "merchants_phone_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "phone"
-          ]
+          "columns": ["phone"]
         },
         "merchants_slug_unique": {
           "name": "merchants_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       }
     },
@@ -467,12 +457,8 @@
           "name": "sessions_merchant_id_merchants_id_fk",
           "tableFrom": "sessions",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "merchant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merchant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -482,9 +468,7 @@
         "sessions_token_hash_unique": {
           "name": "sessions_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       }
     },
@@ -602,12 +586,8 @@
           "name": "categories_merchant_id_merchants_id_fk",
           "tableFrom": "categories",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "merchant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merchant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -682,12 +662,8 @@
           "name": "product_status_history_product_id_products_id_fk",
           "tableFrom": "product_status_history",
           "tableTo": "products",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["product_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -695,12 +671,8 @@
           "name": "product_status_history_changed_by_merchants_id_fk",
           "tableFrom": "product_status_history",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "changed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["changed_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -848,12 +820,8 @@
           "name": "products_merchant_id_merchants_id_fk",
           "tableFrom": "products",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "merchant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merchant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -861,12 +829,8 @@
           "name": "products_category_id_categories_id_fk",
           "tableFrom": "products",
           "tableTo": "categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -992,12 +956,8 @@
           "name": "media_objects_merchant_id_merchants_id_fk",
           "tableFrom": "media_objects",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "merchant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merchant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1005,12 +965,8 @@
           "name": "media_objects_upload_session_id_media_upload_sessions_id_fk",
           "tableFrom": "media_objects",
           "tableTo": "media_upload_sessions",
-          "columnsFrom": [
-            "upload_session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["upload_session_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1020,9 +976,7 @@
         "media_objects_object_key_unique": {
           "name": "media_objects_object_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "object_key"
-          ]
+          "columns": ["object_key"]
         }
       }
     },
@@ -1126,12 +1080,8 @@
           "name": "media_upload_sessions_merchant_id_merchants_id_fk",
           "tableFrom": "media_upload_sessions",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "merchant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merchant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1141,9 +1091,7 @@
         "media_upload_sessions_object_key_unique": {
           "name": "media_upload_sessions_object_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "object_key"
-          ]
+          "columns": ["object_key"]
         }
       }
     },
@@ -1222,12 +1170,8 @@
           "name": "product_media_product_id_products_id_fk",
           "tableFrom": "product_media",
           "tableTo": "products",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["product_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1235,12 +1179,8 @@
           "name": "product_media_media_id_media_objects_id_fk",
           "tableFrom": "product_media",
           "tableTo": "media_objects",
-          "columnsFrom": [
-            "media_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["media_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1361,12 +1301,8 @@
           "name": "audit_events_actor_id_merchants_id_fk",
           "tableFrom": "audit_events",
           "tableTo": "merchants",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1379,48 +1315,27 @@
     "public.merchant_status": {
       "name": "merchant_status",
       "schema": "public",
-      "values": [
-        "active",
-        "suspended"
-      ]
+      "values": ["active", "suspended"]
     },
     "public.category_status": {
       "name": "category_status",
       "schema": "public",
-      "values": [
-        "active",
-        "inactive"
-      ]
+      "values": ["active", "inactive"]
     },
     "public.product_status": {
       "name": "product_status",
       "schema": "public",
-      "values": [
-        "draft",
-        "published",
-        "archived"
-      ]
+      "values": ["draft", "published", "archived"]
     },
     "public.media_object_status": {
       "name": "media_object_status",
       "schema": "public",
-      "values": [
-        "uploaded",
-        "validated",
-        "attached",
-        "failed",
-        "deleted"
-      ]
+      "values": ["uploaded", "validated", "attached", "failed", "deleted"]
     },
     "public.media_upload_status": {
       "name": "media_upload_status",
       "schema": "public",
-      "values": [
-        "pending_upload",
-        "uploaded",
-        "failed",
-        "expired"
-      ]
+      "values": ["pending_upload", "uploaded", "failed", "expired"]
     }
   },
   "schemas": {},

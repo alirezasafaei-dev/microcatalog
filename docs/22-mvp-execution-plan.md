@@ -53,18 +53,18 @@
 | ID | Status | Priority | Task | Scope | Acceptance Criteria |
 |---|---|---|---|---|---|
 | M0-T1 | Done | P0 | Fix frontend test gate | Add minimal frontend test dependencies/config or replace the script with a documented no-test placeholder until UI tests exist. | `pnpm --filter frontend test` exits successfully and CI no longer fails because `jest` is missing. |
-| M0-T2 | Todo | P0 | Add root quality command documentation | Document exact local commands for backend/frontend lint, test, type-check, and build. | README or docs list commands that match package scripts and current workspace names. |
+| M0-T2 | Done | P0 | Add root quality command documentation | Document exact local commands for backend/frontend lint, test, type-check, and build. | README or docs list commands that match package scripts and current workspace names. |
 | M0-T3 | Todo | P0 | Verify clean migration path | Run migrations from an empty local database and document any required env values. | A clean DB can be created from migrations and verification steps are recorded. |
 
 ### M1 — Auth and Seller Access
 
-| ID | Priority | Task | Scope | Acceptance Criteria |
-|---|---|---|---|---|
-| M1-T1 | P0 | Harden OTP request flow | Add SMS provider interface, development/noop provider, safe logging, cooldown policy constants, and test seams for OTP generation/time. | OTP is never returned by API, provider failure maps to a controlled error, and unit tests cover cooldown/provider failure. |
-| M1-T2 | P0 | Harden OTP verify/session flow | Add integration/API tests for valid OTP, invalid OTP, expired OTP, max attempts, token hash storage, and logout invalidation. | Auth happy/failure paths pass against a test database or reliable mocked repository boundary. |
-| M1-T3 | P0 | Add seller profile endpoint | Implement `GET /me` or equivalent current seller profile endpoint using the auth guard. | Authenticated request returns seller identity; anonymous request is unauthorized; response matches API contract. |
-| M1-T4 | P0 | Add auth audit events | Record OTP requested, OTP verified, login failed, session created, and logout without storing secrets. | Audit rows are written for security-relevant auth events and tests verify sensitive data is not persisted. |
-| M1-T5 | P1 | Add rate limiting strategy | Implement request/verify throttling at application or infrastructure level. | Repeated OTP abuse is limited while normal login remains usable. |
+| ID | Status | Priority | Task | Scope | Acceptance Criteria |
+|---|---|---|---|---|---|
+| M1-T1 | Done | P0 | Harden OTP request flow | Add SMS provider interface, development/noop provider, safe logging, cooldown policy constants, and test seams for OTP generation/time. | OTP is never returned by API, provider failure maps to a controlled error, and unit tests cover cooldown/provider failure. |
+| M1-T2 | Todo | P0 | Harden OTP verify/session flow | Add integration/API tests for valid OTP, invalid OTP, expired OTP, max attempts, token hash storage, and logout invalidation. | Auth happy/failure paths pass against a test database or reliable mocked repository boundary. |
+| M1-T3 | Done | P0 | Add seller profile endpoint | Implement `GET /me` using the auth guard. | Authenticated request returns seller identity and session id; anonymous request is unauthorized through the guard; response matches API contract. |
+| M1-T4 | Todo | P0 | Add auth audit events | Record OTP requested, OTP verified, login failed, session created, and logout without storing secrets. | Audit rows are written for security-relevant auth events and tests verify sensitive data is not persisted. |
+| M1-T5 | Todo | P1 | Add rate limiting strategy | Implement request/verify throttling at application or infrastructure level. | Repeated OTP abuse is limited while normal login remains usable. |
 
 ### M2 — Catalog Admin API
 

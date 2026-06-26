@@ -17,7 +17,9 @@ describe('AuthGuard', () => {
   });
 
   it('loads current merchant from bearer token', async () => {
-    const getCurrentSession = jest.fn().mockResolvedValue({ sessionId: 'session-1', merchant: { id: 'm1' } });
+    const getCurrentSession = jest
+      .fn()
+      .mockResolvedValue({ sessionId: 'session-1', merchant: { id: 'm1' } });
     const authService = { getCurrentSession } as unknown as AuthService;
     const request = { headers: { authorization: 'Bearer token-1' } };
     const context = {
@@ -27,6 +29,7 @@ describe('AuthGuard', () => {
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(getCurrentSession).toHaveBeenCalledWith('token-1');
+    expect(request).toHaveProperty('bearerToken', 'token-1');
     expect(request).toHaveProperty('currentMerchant.sessionId', 'session-1');
   });
 });

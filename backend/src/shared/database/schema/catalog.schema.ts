@@ -1,4 +1,13 @@
-import { index, integer, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { merchants } from './merchants.schema';
 
 export const categoryStatus = pgEnum('category_status', ['active', 'inactive']);
@@ -20,10 +29,7 @@ export const categories = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
-    merchantStatusIdx: index('categories_merchant_status_idx').on(
-      table.merchantId,
-      table.status,
-    ),
+    merchantStatusIdx: index('categories_merchant_status_idx').on(table.merchantId, table.status),
     merchantSlugIdx: index('categories_merchant_slug_idx').on(table.merchantId, table.slug),
   }),
 );

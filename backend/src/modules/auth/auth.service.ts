@@ -1,18 +1,36 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { randomBytes, createHash } from 'crypto';
 import { DatabaseService } from '../../shared/database/database.service';
 import { merchants, merchantSettings, otpChallenges, sessions } from '../../shared/database/schema';
 import { PasswordUtil } from '../../shared/utils/password.util';
 import { AuthSessionView, CurrentMerchant } from './auth.types';
+import {
+  AUTH_CLOCK,
+  OTP_CODE_GENERATOR,
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_MS,
+  OTP_TTL_MS,
+  SESSION_TTL_MS,
+  SMS_PROVIDER,
+} from './auth.constants';
+import { OtpCodeGenerator } from './otp-code.generator';
+import { SmsProvider } from './sms.provider';
 
 @Injectable()
 export class AuthService {
-  private readonly otpTtlMs = 5 * 60 * 1000;
-  private readonly sessionTtlMs = 30 * 24 * 60 * 60 * 1000;
-  private readonly resendCooldownMs = 60 * 1000;
-
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    @Inject(SMS_PROVIDER) private readonly smsProvider: SmsProvider,
+    @Inject(OTP_CODE_GENERATOR) private readonly otpCodeGenerator: OtpCodeGenerator,
+    @Inject(AUTH_CLOCK) private readonly clock: () => Date,
+  ) {}
 
   async requestOtp(phone: string): Promise<{ expiresAt: Date; cooldownSeconds: number }> {
     const normalizedPhone = this.normalizePhone(phone);
@@ -24,21 +42,28 @@ export class AuthService {
       .orderBy(desc(otpChallenges.createdAt))
       .limit(1);
 
-    if (latest && Date.now() - latest.createdAt.getTime() < this.resendCooldownMs) {
+    const now = this.clock();
+
+    if (latest && now.getTime() - latest.createdAt.getTime() < OTP_RESEND_COOLDOWN_MS) {
       throw new BadRequestException('OTP resend cooldown is still active');
     }
 
-    const code = this.generateOtp();
-    const expiresAt = new Date(Date.now() + this.otpTtlMs);
+    const code = this.otpCodeGenerator.generate();
+    const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
     await db.insert(otpChallenges).values({
       phone: normalizedPhone,
       otpHash: await PasswordUtil.hash(code),
       expiresAt,
-      maxAttempts: 5,
+      maxAttempts: OTP_MAX_ATTEMPTS,
     });
 
-    // TODO: deliver code through SMS provider. It is intentionally not returned by the API.
-    return { expiresAt, cooldownSeconds: Math.ceil(this.resendCooldownMs / 1000) };
+    try {
+      await this.smsProvider.sendOtp({ phone: normalizedPhone, code, expiresAt });
+    } catch {
+      throw new ServiceUnavailableException('OTP delivery is temporarily unavailable');
+    }
+
+    return { expiresAt, cooldownSeconds: Math.ceil(OTP_RESEND_COOLDOWN_MS / 1000) };
   }
 
   async verifyOtp(phone: string, code: string): Promise<AuthSessionView> {
@@ -51,7 +76,7 @@ export class AuthService {
         and(
           eq(otpChallenges.phone, normalizedPhone),
           isNull(otpChallenges.consumedAt),
-          gt(otpChallenges.expiresAt, new Date()),
+          gt(otpChallenges.expiresAt, this.clock()),
         ),
       )
       .orderBy(desc(otpChallenges.createdAt))
@@ -77,11 +102,11 @@ export class AuthService {
     const merchant = await this.findOrCreateMerchant(normalizedPhone);
     await db
       .update(otpChallenges)
-      .set({ consumedAt: new Date() })
+      .set({ consumedAt: this.clock() })
       .where(eq(otpChallenges.id, challenge.id));
 
     const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + this.sessionTtlMs);
+    const expiresAt = new Date(this.clock().getTime() + SESSION_TTL_MS);
     await db.insert(sessions).values({
       merchantId: merchant.id,
       tokenHash: this.hashToken(token),
@@ -101,7 +126,7 @@ export class AuthService {
         and(
           eq(sessions.tokenHash, this.hashToken(token)),
           isNull(sessions.revokedAt),
-          gt(sessions.expiresAt, new Date()),
+          gt(sessions.expiresAt, this.clock()),
           eq(merchants.isActive, true),
         ),
       )
@@ -111,7 +136,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired session');
     }
 
-    await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, row.session.id));
+    await db
+      .update(sessions)
+      .set({ lastSeenAt: this.clock() })
+      .where(eq(sessions.id, row.session.id));
     return { sessionId: row.session.id, merchant: row.merchant };
   }
 
@@ -119,7 +147,7 @@ export class AuthService {
     await this.databaseService
       .getDb()
       .update(sessions)
-      .set({ revokedAt: new Date() })
+      .set({ revokedAt: this.clock() })
       .where(eq(sessions.tokenHash, this.hashToken(token)));
     return { revoked: true };
   }
@@ -142,10 +170,6 @@ export class AuthService {
 
   private normalizePhone(phone: string): string {
     return phone.replace(/[\s()-]/g, '');
-  }
-
-  private generateOtp(): string {
-    return String(Math.floor(100000 + Math.random() * 900000));
   }
 
   private hashToken(token: string): string {
