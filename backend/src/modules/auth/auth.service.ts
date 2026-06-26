@@ -8,7 +8,13 @@ import {
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { randomBytes, createHash } from 'crypto';
 import { DatabaseService } from '../../shared/database/database.service';
-import { merchants, merchantSettings, otpChallenges, sessions } from '../../shared/database/schema';
+import {
+  auditEvents,
+  merchants,
+  merchantSettings,
+  otpChallenges,
+  sessions,
+} from '../../shared/database/schema';
 import { PasswordUtil } from '../../shared/utils/password.util';
 import { AuthSessionView, CurrentMerchant } from './auth.types';
 import {
@@ -63,6 +69,14 @@ export class AuthService {
       throw new ServiceUnavailableException('OTP delivery is temporarily unavailable');
     }
 
+    await this.recordAuditEvent({
+      actorType: 'anonymous',
+      eventType: 'auth.otp_requested',
+      entityType: 'otp_challenge',
+      entityId: null,
+      payloadJson: { phoneLast4: normalizedPhone.slice(-4), expiresAt: expiresAt.toISOString() },
+    });
+
     return { expiresAt, cooldownSeconds: Math.ceil(OTP_RESEND_COOLDOWN_MS / 1000) };
   }
 
@@ -83,10 +97,27 @@ export class AuthService {
       .limit(1);
 
     if (!challenge) {
+      await this.recordAuditEvent({
+        actorType: 'anonymous',
+        eventType: 'auth.login_failed',
+        entityType: 'otp_challenge',
+        entityId: null,
+        payloadJson: {
+          phoneLast4: normalizedPhone.slice(-4),
+          reason: 'missing_or_expired_challenge',
+        },
+      });
       throw new UnauthorizedException('Invalid or expired OTP');
     }
 
     if (challenge.attemptCount >= challenge.maxAttempts) {
+      await this.recordAuditEvent({
+        actorType: 'anonymous',
+        eventType: 'auth.login_failed',
+        entityType: 'otp_challenge',
+        entityId: challenge.id,
+        payloadJson: { phoneLast4: normalizedPhone.slice(-4), reason: 'max_attempts_exceeded' },
+      });
       throw new UnauthorizedException('Maximum OTP attempts exceeded');
     }
 
@@ -96,6 +127,17 @@ export class AuthService {
         .update(otpChallenges)
         .set({ attemptCount: challenge.attemptCount + 1 })
         .where(eq(otpChallenges.id, challenge.id));
+      await this.recordAuditEvent({
+        actorType: 'anonymous',
+        eventType: 'auth.login_failed',
+        entityType: 'otp_challenge',
+        entityId: challenge.id,
+        payloadJson: {
+          phoneLast4: normalizedPhone.slice(-4),
+          reason: 'invalid_code',
+          attemptCount: challenge.attemptCount + 1,
+        },
+      });
       throw new UnauthorizedException('Invalid or expired OTP');
     }
 
@@ -107,10 +149,30 @@ export class AuthService {
 
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(this.clock().getTime() + SESSION_TTL_MS);
-    await db.insert(sessions).values({
-      merchantId: merchant.id,
-      tokenHash: this.hashToken(token),
-      expiresAt,
+    const [session] = await db
+      .insert(sessions)
+      .values({
+        merchantId: merchant.id,
+        tokenHash: this.hashToken(token),
+        expiresAt,
+      })
+      .returning();
+
+    await this.recordAuditEvent({
+      actorId: merchant.id,
+      actorType: 'merchant',
+      eventType: 'auth.otp_verified',
+      entityType: 'otp_challenge',
+      entityId: challenge.id,
+      payloadJson: { phoneLast4: normalizedPhone.slice(-4) },
+    });
+    await this.recordAuditEvent({
+      actorId: merchant.id,
+      actorType: 'merchant',
+      eventType: 'auth.session_created',
+      entityType: 'session',
+      entityId: session?.id ?? null,
+      payloadJson: { expiresAt: expiresAt.toISOString() },
     });
 
     return { token, expiresAt, merchant: this.toMerchantView(merchant) };
@@ -144,12 +206,42 @@ export class AuthService {
   }
 
   async logout(token: string): Promise<{ revoked: true }> {
-    await this.databaseService
-      .getDb()
+    const db = this.databaseService.getDb();
+    const [session] = await db
       .update(sessions)
       .set({ revokedAt: this.clock() })
-      .where(eq(sessions.tokenHash, this.hashToken(token)));
+      .where(eq(sessions.tokenHash, this.hashToken(token)))
+      .returning();
+    await this.recordAuditEvent({
+      actorId: session?.merchantId ?? null,
+      actorType: session ? 'merchant' : 'anonymous',
+      eventType: 'auth.logout',
+      entityType: 'session',
+      entityId: session?.id ?? null,
+      payloadJson: { revoked: true },
+    });
     return { revoked: true };
+  }
+
+  private async recordAuditEvent(event: {
+    actorId?: string | null;
+    actorType: 'anonymous' | 'merchant';
+    eventType: string;
+    entityType: string;
+    entityId?: string | null;
+    payloadJson?: Record<string, unknown>;
+  }) {
+    await this.databaseService
+      .getDb()
+      .insert(auditEvents)
+      .values({
+        actorId: event.actorId ?? null,
+        actorType: event.actorType,
+        eventType: event.eventType,
+        entityType: event.entityType,
+        entityId: event.entityId ?? null,
+        payloadJson: event.payloadJson ?? {},
+      });
   }
 
   private async findOrCreateMerchant(phone: string) {
