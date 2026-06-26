@@ -84,6 +84,18 @@ describe('AuthService requestOtp', () => {
       cooldownSeconds: 60,
     });
     expect(result).not.toHaveProperty('code');
+    expect(insertValues).toHaveBeenCalledWith({
+      actorId: null,
+      actorType: 'anonymous',
+      eventType: 'auth.otp_requested',
+      entityType: 'otp_challenge',
+      entityId: null,
+      payloadJson: {
+        phoneLast4: '4567',
+        expiresAt: new Date(now.getTime() + OTP_TTL_MS).toISOString(),
+      },
+    });
+    expect(JSON.stringify(insertValues.mock.calls)).not.toContain('"code"');
   });
 
   it('maps SMS provider failures to a controlled service-unavailable error', async () => {
