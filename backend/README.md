@@ -14,11 +14,19 @@ Implemented baseline:
 - health endpoints:
   - `GET /api/v1/health/live`
   - `GET /api/v1/health/ready`
-- unit tests for health, database service wiring, and response transformation
+- unit tests for health, database service wiring, response transformation, auth guard, OTP request hardening, and seller profile response shape
+
+Implemented auth/session MVP endpoints:
+
+- `POST /api/v1/auth/otp/request`
+- `POST /api/v1/auth/otp/verify`
+- `GET /api/v1/auth/session`
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/me`
 
 Not implemented yet:
 
-- authentication/session APIs
+- production SMS provider integration beyond the noop provider abstraction
 - category/product/media controllers and services
 - public catalog APIs
 - Redis-backed behavior
@@ -113,3 +121,7 @@ GET /api/v1/health/ready
 ```
 
 Readiness checks database connectivity and returns `503` when dependencies are unavailable.
+
+## Auth Implementation Notes
+
+The current auth MVP uses OTP-based login and bearer sessions. OTP delivery goes through an injectable `SmsProvider`; local development uses `NoopSmsProvider`, which masks phone numbers in logs and never logs OTP codes. The OTP generator and clock are injectable so cooldown, expiry, and provider-failure behavior can be tested deterministically.

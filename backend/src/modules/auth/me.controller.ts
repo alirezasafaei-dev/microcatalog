@@ -1,14 +1,17 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiUnauthorizedResponse, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from './auth.guard';
 import { CurrentMerchant as CurrentMerchantDecorator } from './current-merchant.decorator';
 import { CurrentMerchant } from './auth.types';
+import { MeResponseDto } from './dto/auth-response.dto';
 
 @ApiTags('auth')
 @Controller('me')
 export class MeController {
   @Get()
   @ApiBearerAuth()
+  @ApiOkResponse({ type: MeResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Missing, invalid, expired, or revoked bearer token' })
   @UseGuards(AuthGuard)
   getMe(@CurrentMerchantDecorator() current: CurrentMerchant) {
     return {

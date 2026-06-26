@@ -117,6 +117,7 @@ For MVP:
 - authorization is role-based
 - admin routes require authenticated session + admin role
 
+
 ### 3.3 Session Transport
 
 Authentication state is transported using secure HTTP-only cookie.
@@ -137,6 +138,124 @@ fetch("https://api.example.com/api/v1/auth/session", {
 });
 
 ---
+
+### 3.4 Implemented MVP Auth Endpoints
+
+Current backend implementation uses bearer tokens returned by OTP verification. Cookie storage remains a later web-client hardening step.
+
+### Request OTP
+
+```http
+POST /api/v1/auth/otp/request
+Content-Type: application/json
+```
+
+Request:
+
+```json
+{
+  "phone": "+15551234567"
+}
+```
+
+Successful response data:
+
+```json
+{
+  "expiresAt": "2026-06-26T12:05:00.000Z",
+  "cooldownSeconds": 60
+}
+```
+
+Rules:
+- the OTP code is never returned by the API
+- OTP values are stored as hashes
+- repeat requests inside the cooldown window are rejected
+- SMS delivery failures return a controlled service-unavailable error
+
+### Verify OTP
+
+```http
+POST /api/v1/auth/otp/verify
+Content-Type: application/json
+```
+
+Request:
+
+```json
+{
+  "phone": "+15551234567",
+  "code": "123456"
+}
+```
+
+Successful response data:
+
+```json
+{
+  "token": "session-token-value",
+  "expiresAt": "2026-07-26T12:00:00.000Z",
+  "merchant": {
+    "id": "merchant-id",
+    "phone": "+15551234567",
+    "displayName": "Demo Seller",
+    "slug": "demo-seller",
+    "status": "active"
+  }
+}
+```
+
+### Current Session
+
+```http
+GET /api/v1/auth/session
+Authorization: Bearer <token>
+```
+
+Successful response data returns the current merchant summary.
+
+### Current Seller Profile
+
+```http
+GET /api/v1/me
+Authorization: Bearer <token>
+```
+
+Successful response data:
+
+```json
+{
+  "merchant": {
+    "id": "merchant-id",
+    "phone": "+15551234567",
+    "displayName": "Demo Seller",
+    "slug": "demo-seller",
+    "status": "active",
+    "createdAt": "2026-06-26T12:00:00.000Z",
+    "updatedAt": "2026-06-26T12:00:00.000Z"
+  },
+  "session": {
+    "id": "session-id"
+  }
+}
+```
+
+### Logout
+
+```http
+POST /api/v1/auth/logout
+Authorization: Bearer <token>
+```
+
+Successful response data:
+
+```json
+{
+  "revoked": true
+}
+```
+
+
 
 ## 4. Standard Response Envelope
 
