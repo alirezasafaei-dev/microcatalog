@@ -128,6 +128,28 @@ pnpm --filter frontend lint
 pnpm --filter frontend build
 ```
 
+
+## Quality Gates
+
+Run these commands before opening a PR. They match the current workspace names and package scripts.
+
+| Scope | Purpose | Command |
+|---|---|---|
+| Root | Install all workspace dependencies | `pnpm install` |
+| Root | Lint all workspaces | `pnpm lint` |
+| Root | Run all workspace tests | `pnpm test` |
+| Root | Build all workspaces | `pnpm build` |
+| Root | Check repository formatting | `pnpm format:check` |
+| Backend | Type-check backend only | `pnpm --filter @microcatalog/backend type-check` |
+| Backend | Lint backend only | `pnpm --filter @microcatalog/backend lint` |
+| Backend | Test backend only | `pnpm --filter @microcatalog/backend test -- --runInBand` |
+| Backend | Build backend only | `pnpm --filter @microcatalog/backend build` |
+| Frontend | Lint frontend only | `pnpm --filter frontend lint` |
+| Frontend | Test frontend only | `pnpm --filter frontend test` |
+| Frontend | Build frontend only | `pnpm --filter frontend build` |
+
+Database migration verification from a clean PostgreSQL database should use the backend environment contract from `docs/13-env-spec.md`, then run `pnpm --filter @microcatalog/backend db:migrate`.
+
 ## Project Role in Portfolio
 
 This repository shows:
