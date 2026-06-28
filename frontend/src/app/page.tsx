@@ -1,10 +1,108 @@
 // path: frontend/src/app/page.tsx
+'use client';
+
+import { useState, useEffect } from 'react';
+import { getProducts } from '@/lib/products';
+import { getCategories } from '@/lib/categories';
+import type { Product, Category } from '@/lib/types';
+import ProductGrid from '@/components/ProductGrid';
+import FilterBar from '@/components/FilterBar';
+import Pagination from '@/components/Pagination';
+
 export default function HomePage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+
+  const pageSize = 12;
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        setLoading(true);
+
+        // Load categories
+        const categoriesData = await getCategories();
+        setCategories(categoriesData.categories);
+
+        // Load products
+        const productsData = await getProducts({
+          page: currentPage,
+          pageSize,
+          categoryId: selectedCategory || undefined,
+          q: searchQuery || undefined,
+        });
+
+        setProducts(productsData.products);
+        setTotalPages(productsData.meta.totalPages);
+        setTotal(productsData.meta.total);
+      } catch (error) {
+        console.error('Failed to load data:', error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    void loadData();
+  }, [currentPage, selectedCategory, searchQuery]);
+
+  const handleCategoryChange = (categoryId: string | null) => {
+    setSelectedCategory(categoryId);
+    setCurrentPage(1);
+  };
+
+  const handleSearchChange = (query: string) => {
+    setSearchQuery(query);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-24">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome</h1>
-        <p className="text-gray-600">Frontend is ready</p>
+    <main className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold text-gray-900">کاتالوگ محصولات</h1>
+            <div className="text-sm text-gray-500">{total > 0 && `${total} محصول`}</div>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Filter Bar */}
+        <FilterBar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onCategoryChange={handleCategoryChange}
+          searchQuery={searchQuery}
+          onSearchChange={handleSearchChange}
+        />
+
+        {/* Products Grid */}
+        <div className="mt-8">
+          <ProductGrid products={products} loading={loading} />
+        </div>
+
+        {/* Pagination */}
+        {!loading && totalPages > 1 && (
+          <div className="mt-8 flex justify-center">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
+            />
+          </div>
+        )}
       </div>
     </main>
   );

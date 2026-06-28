@@ -3,13 +3,13 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Application',
-  description: 'Modular Monolith Application',
+  title: 'کاتالوگ محصولات | MicroCatalog',
+  description: 'کاتالوگ آنلاین محصولات — مشاهده و خرید آسان',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="fa" dir="rtl">
       <body className="antialiased">{children}</body>
     </html>
   );

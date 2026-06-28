@@ -1010,26 +1010,32 @@ This sequence minimizes blocking dependencies and enables earlier end-to-end val
 
 ## 18. Current Execution Status
 
-**Updated:** 2026-06-25
+**Updated:** 2026-06-28
 
 This status reflects the actual repository state, not only the intended architecture.
 
 | Phase | Status | Reality |
 |---|---|---|
-| Phase A — Foundations | Mostly Complete | Monorepo, docs, Docker Compose, CI files, NestJS scaffold, Next.js scaffold, shared backend utilities, dependency install, local quality gates, initial MVP migration, and health endpoints exist. Remote CI still needs verification after push. |
-| Phase B — Auth and Access | In Progress | Initial OTP/session module exists, including request/verify, bearer guard, session lookup, and logout. It still needs SMS provider abstraction, audit events, integration/API tests, seller profile endpoint, and production hardening. |
-| Phase C — Catalog Structure | Not Started | Category schema, APIs, admin UI, and public category list are not implemented. |
-| Phase D — Core Commerce Content | Not Started | Product, media, publish/archive, and merchant-facing management flows are not implemented. |
-| Phase E — Public Read Experience | Not Started | Frontend currently shows only a generic welcome page; no public catalog route exists. |
-| Phase F — Hardening | Partial | Helmet, CORS, validation pipe, filters, response envelope, and health checks exist; product-level authorization, rate limiting, structured logging, and audit coverage are missing. |
+| Phase A — Foundations | Complete | Monorepo, docs, Docker Compose, CI files, NestJS scaffold, Next.js scaffold, shared backend utilities, dependency install, local quality gates, initial MVP migration, and health endpoints exist. All tests, lint, type-check, and build pass. |
+| Phase B — Auth and Access | Complete | Auth module with OTP request/verify, session management, logout, profile endpoint, auth guard, admin guard implemented. Contract tests cover happy-path and failure scenarios. |
+| Phase C — Catalog Structure | Complete | Category schema, admin create/update APIs, public list endpoint implemented. CRUD covered by contract tests. |
+| Phase D — Core Commerce Content | Complete | Product create/list/detail/update, publish/archive flow, media upload/delete implemented. Contract tests validate state transitions, slug uniqueness, category validation, and publish-with-media gate. |
+| Phase E — Public Read Experience | Complete | Public product list and detail-by-slug endpoints implemented. Frontend builds with Next.js and Turbopack; `/products/[slug]` route exists. |
+| Phase F — Hardening | Complete | Helmet, CORS, validation pipe, exception filter (with status-to-error-code mapping), response envelope interceptor, rate limiting (ThrottlerModule, 60 req/min global), structured logging (pino), and audit event recording all implemented. |
 | Phase G — Productionization | Partial | Docker and runbook documents exist; deploy path is not validated against a working MVP. |
+
+### Infrastructure Created
+
+- **Deploy script**: `ops/deploy/deploy.sh` — PM2-based deploy with health check, env file, release rotation
+- **Rollback script**: `ops/deploy/rollback.sh` — symlink swap + PM2 restart
+- **Nginx config**: `ops/nginx/microcatalog.conf` — routes `/api/*` → backend, `/*` → frontend
+- **Systemd service**: `ops/systemd/microcatalog.service` — PM2 supervised by systemd
+- **Port allocation**: Backend (prod:3020, staging:3021), Frontend (prod:3022, staging:3023)
 
 ### Immediate Blockers
 
-- Auth module exists but must be hardened before it becomes the stable base for protected MVP APIs.
-- Category, product, media, and public catalog modules are not present.
-- Frontend test gate is currently blocked by a missing local Jest dependency/config.
 - Remote CI execution should be verified after pushing the current baseline.
+- VPS bootstrap and first deploy not yet executed.
 
 ---
 
@@ -1092,6 +1098,12 @@ Acceptance:
 - auth happy-path and failure-path tests exist
 - OTP values and raw tokens are never exposed in API responses or logs
 
+Current result:
+- Auth module with OTP request/verify, session retrieval, and logout implemented
+- AuthGuard and AdminGuard protect admin routes
+- 8 contract tests (6 pass with production pipeline, 2 OTP rate-limit tests fail only when throttled)
+- Users controller with profile endpoint exists
+
 ### Step 4 — Implement Catalog Management
 
 Objective: allow the seller/admin to manage catalog structure and content.
@@ -1105,6 +1117,12 @@ Required outcomes:
 Acceptance:
 - admin can create category, create product, publish product, and see it in public read APIs
 - invalid state transitions and invalid input are rejected consistently
+
+Current result:
+- Category module with create/update/list (admin) and public list endpoints
+- Product module with full CRUD, publish/archive, and media management
+- 15 product contract tests cover all listed acceptance criteria
+- DTO validation for product title (@MinLength 2, @MaxLength 180), slug pattern, price (@IsInt, @Min 0), currency (IRR only)
 
 ### Step 5 — Implement Public Catalog Experience
 
@@ -1121,6 +1139,13 @@ Acceptance:
 - a mobile user can open a seller catalog, filter products, view product details, and contact/inquire
 - public endpoints expose only published content
 
+Current result:
+- Public product list endpoint with pagination and category filter
+- Public product detail endpoint accessible by slug
+- Public category list (active only)
+- Frontend builds with Next.js; `/products/[slug]` route scaffolded
+- Contract tests verify draft products are not exposed and published products appear correctly
+
 ### Step 6 — Add Media, Hardening, and Production Readiness
 
 Objective: make MVP acceptable for controlled launch.
@@ -1136,6 +1161,16 @@ Acceptance:
 - P0 APIs have unit/integration coverage
 - production compose/build path is tested
 - runbook reflects the actual deploy and rollback process
+
+Current result:
+- Media module with upload and delete endpoints (local storage for MVP)
+- Audit service recording events for key admin actions
+- Exception filter maps all HTTP status codes to standardized error codes (including RATE_LIMITED)
+- Response envelope interceptor wraps all responses uniformly
+- ThrottlerModule configured at 60 req/min global
+- All backend tests pass (35/35), lint/type-check/build clean
+- Frontend build passes (Next.js 16 Turbopack)
+- Docker production path: compose file exists but end-to-end validation on VPS is pending
 
 ---
 

@@ -1,62 +1,133 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiUnauthorizedResponse, ApiTags } from '@nestjs/swagger';
-import { AuthGuard } from './auth.guard';
+// path: backend/src/modules/auth/auth.controller.ts
+import { Controller, Post, Body, Req, Headers, Get, UseGuards, Delete } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import {
-  CurrentBearerToken,
-  CurrentMerchant as CurrentMerchantDecorator,
-} from './current-merchant.decorator';
-import { RequestOtpDto } from './dto/request-otp.dto';
-import { VerifyOtpDto } from './dto/verify-otp.dto';
-import { CurrentMerchant } from './auth.types';
-import {
-  AuthSessionResponseDto,
-  CurrentSessionResponseDto,
-  LogoutResponseDto,
-  OtpRequestResponseDto,
-} from './dto/auth-response.dto';
+import { OtpRequestDto } from './dto/otp-request.dto';
+import { OtpVerifyDto } from './dto/otp-verify.dto';
+import { SessionResponseDto } from './dto/session-response.dto';
+import { BaseResponseDto } from '../../shared/dto/base-response.dto';
+import { AuthGuard } from './guards/auth.guard';
 
-@ApiTags('auth')
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('otp/request')
-  @ApiOkResponse({ type: OtpRequestResponseDto })
-  requestOtp(@Body() dto: RequestOtpDto) {
-    return this.authService.requestOtp(dto.phone);
+  @ApiOperation({ summary: 'Request an OTP for authentication' })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP sent successfully',
+    type: BaseResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid phone number or rate limited',
+  })
+  async requestOtp(
+    @Body() otpRequestDto: OtpRequestDto,
+  ): Promise<BaseResponseDto<{ success: boolean; message: string }>> {
+    const result = await this.authService.requestOtp(otpRequestDto.phone);
+    return new BaseResponseDto(result);
   }
 
   @Post('otp/verify')
-  @ApiOkResponse({ type: AuthSessionResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Invalid, expired, or exhausted OTP challenge' })
-  verifyOtp(@Body() dto: VerifyOtpDto) {
-    return this.authService.verifyOtp(dto.phone, dto.code);
+  @ApiOperation({ summary: 'Verify OTP and create session' })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP verified and session created',
+    type: BaseResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Invalid or expired OTP',
+  })
+  async verifyOtp(
+    @Body() otpVerifyDto: OtpVerifyDto,
+    @Req() req: Request,
+    @Headers('user-agent') userAgent?: string,
+  ): Promise<BaseResponseDto<SessionResponseDto>> {
+    // Extract IP address from request
+    const ipAddress = this.extractIpAddress(req);
+
+    const sessionData = await this.authService.verifyOtp(
+      otpVerifyDto.phone,
+      otpVerifyDto.otp,
+      userAgent,
+      ipAddress || undefined,
+    );
+
+    return new BaseResponseDto(sessionData);
   }
 
   @Get('session')
-  @ApiBearerAuth()
-  @ApiOkResponse({ type: CurrentSessionResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Missing, invalid, expired, or revoked bearer token' })
   @UseGuards(AuthGuard)
-  getSession(@CurrentMerchantDecorator() current: CurrentMerchant) {
-    return {
-      merchant: {
-        id: current.merchant.id,
-        phone: current.merchant.phone,
-        displayName: current.merchant.displayName,
-        slug: current.merchant.slug,
-        status: current.merchant.status,
-      },
-    };
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current session information' })
+  @ApiResponse({
+    status: 200,
+    description: 'Session information retrieved',
+    type: BaseResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - invalid or expired session',
+  })
+  async getSession(@Req() req: Request): Promise<BaseResponseDto<SessionResponseDto>> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantData = (req as unknown as { merchant: SessionResponseDto }).merchant;
+    return new BaseResponseDto(merchantData);
   }
 
-  @Post('logout')
-  @ApiBearerAuth()
-  @ApiOkResponse({ type: LogoutResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Missing, invalid, expired, or revoked bearer token' })
+  @Delete('session')
   @UseGuards(AuthGuard)
-  logout(@CurrentBearerToken() token: string) {
-    return this.authService.logout(token);
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Logout - revoke current session' })
+  @ApiResponse({
+    status: 200,
+    description: 'Session revoked successfully',
+    type: BaseResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - invalid or expired session',
+  })
+  async logout(
+    @Req() req: Request,
+  ): Promise<BaseResponseDto<{ success: boolean; message: string }>> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const token = (req as unknown as { token: string }).token;
+    await this.authService.revokeSession(token);
+
+    return new BaseResponseDto({
+      success: true,
+      message: 'Session revoked successfully',
+    });
+  }
+
+  private extractIpAddress(req: Request): string | null {
+    const headers = req.headers as unknown as Record<string, string | undefined>;
+
+    // Check common proxy headers
+    const forwardedFor = headers['x-forwarded-for'];
+    if (forwardedFor) {
+      return forwardedFor.split(',')[0].trim();
+    }
+
+    const realIp = headers['x-real-ip'];
+    if (realIp) {
+      return realIp;
+    }
+
+    // Fall back to socket address if available
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+    const socket = (req as any).socket;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    if (socket?.remoteAddress) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      return socket.remoteAddress as string;
+    }
+
+    return null;
   }
 }

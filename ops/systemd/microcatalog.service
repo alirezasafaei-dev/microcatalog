@@ -1,0 +1,16 @@
+[Unit]
+Description=MicroCatalog (PM2 runtime)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=deploy
+Environment=PM2_HOME=/home/deploy/.pm2
+WorkingDirectory=/var/www/microcatalog/current/production
+ExecStart=/usr/bin/pm2-runtime start /var/www/microcatalog/current/production/ecosystem.config.cjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

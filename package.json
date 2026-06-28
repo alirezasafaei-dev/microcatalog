@@ -22,6 +22,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,md}\"",
     "test": "pnpm -r test",
+    "type-check": "pnpm -r type-check",
+    "db:seed": "pnpm --filter @microcatalog/backend db:seed",
     "clean": "pnpm -r clean && rm -rf node_modules"
   },
   "devDependencies": {

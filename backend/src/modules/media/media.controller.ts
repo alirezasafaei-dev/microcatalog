@@ -1,0 +1,121 @@
+// path: backend/src/modules/media/media.controller.ts
+import {
+  Controller,
+  Post,
+  Patch,
+  Delete,
+  Get,
+  Param,
+  Body,
+  UseInterceptors,
+  UseGuards,
+  UploadedFile,
+  BadRequestException,
+  Req,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiConsumes,
+  ApiBody,
+  ApiParam,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
+import { MediaService } from './media.service';
+import { MediaUploadDto } from './dto/media-upload.dto';
+import { MediaReorderDto } from './dto/media-reorder.dto';
+import {
+  MediaUploadResponseDto,
+  MediaReorderResponseDto,
+  MediaDeleteResponseDto,
+} from './dto/media-response.dto';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { AdminGuard } from '../auth/guards/admin.guard';
+import { BaseResponseDto } from '../../shared/dto/base-response.dto';
+
+@ApiTags('Admin Media')
+@ApiBearerAuth()
+@Controller('admin/products/:id/media')
+@UseGuards(AuthGuard, AdminGuard)
+export class MediaController {
+  constructor(private readonly mediaService: MediaService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Upload product media' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+        alt: {
+          type: 'string',
+          description: 'Alternative text for the media',
+        },
+        sortOrder: {
+          type: 'number',
+          description: 'Sort order for this media item',
+        },
+      },
+      required: ['file'],
+    },
+  })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadProductMedia(
+    @Param('id') productId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body() uploadDto: MediaUploadDto,
+    @Req() req: Request,
+  ): Promise<BaseResponseDto<MediaUploadResponseDto>> {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+
+    const result = await this.mediaService.uploadProductMedia(
+      productId,
+      file,
+      uploadDto,
+      merchantId,
+    );
+    return new BaseResponseDto(result);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get product media' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  async getProductMedia(@Param('id') productId: string): Promise<BaseResponseDto<any[]>> {
+    const result = await this.mediaService.getProductMedia(productId);
+    return new BaseResponseDto(result);
+  }
+
+  @Patch('order')
+  @ApiOperation({ summary: 'Reorder product media' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  async reorderProductMedia(
+    @Param('id') productId: string,
+    @Body() reorderDto: MediaReorderDto,
+  ): Promise<BaseResponseDto<MediaReorderResponseDto>> {
+    const result = await this.mediaService.reorderProductMedia(productId, reorderDto);
+    return new BaseResponseDto(result);
+  }
+
+  @Delete(':mediaId')
+  @ApiOperation({ summary: 'Delete product media' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  @ApiParam({ name: 'mediaId', description: 'Media ID' })
+  async deleteProductMedia(
+    @Param('id') productId: string,
+    @Param('mediaId') mediaId: string,
+  ): Promise<BaseResponseDto<MediaDeleteResponseDto>> {
+    const result = await this.mediaService.deleteProductMedia(productId, mediaId);
+    return new BaseResponseDto(result);
+  }
+}

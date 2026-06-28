@@ -1,25 +1,15 @@
+// path: backend/src/modules/auth/auth.module.ts
 import { Module } from '@nestjs/common';
-import { DatabaseModule } from '../../shared/database/database.module';
 import { AuthController } from './auth.controller';
-import { AuthGuard } from './auth.guard';
-import { MeController } from './me.controller';
 import { AuthService } from './auth.service';
-import { AUTH_CLOCK, OTP_CODE_GENERATOR, SMS_PROVIDER } from './auth.constants';
-import { RandomOtpCodeGenerator } from './otp-code.generator';
-import { NoopSmsProvider } from './sms.provider';
+import { AuthGuard } from './guards/auth.guard';
+import { AdminGuard } from './guards/admin.guard';
+import { DatabaseModule } from '../../shared/database/database.module';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [AuthController, MeController],
-  providers: [
-    AuthService,
-    AuthGuard,
-    RandomOtpCodeGenerator,
-    NoopSmsProvider,
-    { provide: OTP_CODE_GENERATOR, useExisting: RandomOtpCodeGenerator },
-    { provide: SMS_PROVIDER, useExisting: NoopSmsProvider },
-    { provide: AUTH_CLOCK, useValue: () => new Date() },
-  ],
-  exports: [AuthService, AuthGuard],
+  controllers: [AuthController],
+  providers: [AuthService, AuthGuard, AdminGuard],
+  exports: [AuthService, AuthGuard, AdminGuard],
 })
 export class AuthModule {}
