@@ -3,6 +3,7 @@ import { Injectable, NotFoundException, ConflictException, Logger } from '@nestj
 import { eq, desc, asc, and, count } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import { categories } from '../../shared/database/schema/catalog.schema';
+import { merchants } from '../../shared/database/schema/merchants.schema';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CategoryResponseDto } from './dto/category-response.dto';
@@ -32,6 +33,32 @@ export class CategoryService {
 
   private mapStatusToEnum(isActive: boolean): 'active' | 'inactive' {
     return isActive ? 'active' : 'inactive';
+  }
+
+  /**
+   * Resolve merchant ID from slug or get first active merchant
+   */
+  async resolveMerchantId(merchantSlug?: string): Promise<string | null> {
+    const db = this.databaseService.getDb();
+
+    if (merchantSlug) {
+      const merchantList = await db
+        .select()
+        .from(merchants)
+        .where(eq(merchants.slug, merchantSlug))
+        .limit(1);
+
+      return merchantList.length > 0 ? merchantList[0].id : null;
+    }
+
+    // Get first active merchant as default
+    const merchantList = await db
+      .select()
+      .from(merchants)
+      .where(eq(merchants.status, 'active'))
+      .limit(1);
+
+    return merchantList.length > 0 ? merchantList[0].id : null;
   }
 
   async listCategories(

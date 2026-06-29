@@ -1,7 +1,7 @@
 // path: backend/src/modules/auth/auth.service.ts
 import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../shared/database/database.service';
 import { otpChallenges, sessions, merchants, merchantSettings } from '../../shared/database/schema';
@@ -36,6 +36,27 @@ export class AuthService {
    */
   private generateSessionToken(): string {
     return randomBytes(this.SESSION_TOKEN_LENGTH).toString('hex');
+  }
+
+  /**
+   * Generate a short prefix for fast token lookup (first 8 bytes = 16 hex chars)
+   */
+  private generateTokenPrefix(token: string): string {
+    return token.substring(0, 16);
+  }
+
+  /**
+   * Get merchant by ID
+   */
+  async getMerchantById(merchantId: string) {
+    const db = this.databaseService.getDb();
+    const merchantList = await db
+      .select()
+      .from(merchants)
+      .where(eq(merchants.id, merchantId))
+      .limit(1);
+
+    return merchantList.length > 0 ? merchantList[0] : null;
   }
 
   /**
@@ -171,11 +192,19 @@ export class AuthService {
       const merchantId = crypto.randomUUID();
       const slug = this.generateSlug(phone);
 
+      // First merchant gets admin role, others get merchant role
+      const existingMerchantCount = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(merchants);
+
+      const role = existingMerchantCount[0].count === 0 ? 'admin' : 'merchant';
+
       await db.insert(merchants).values({
         id: merchantId,
         phone,
         displayName: `Merchant ${phone}`,
         slug,
+        role,
         status: 'active',
         isActive: true,
       });
@@ -195,11 +224,13 @@ export class AuthService {
 
     // Create session
     const sessionToken = this.generateSessionToken();
+    const tokenPrefix = this.generateTokenPrefix(sessionToken);
     const tokenHash = await PasswordUtil.hash(sessionToken);
     const sessionExpiresAt = new Date(Date.now() + this.SESSION_EXPIRY_HOURS * 60 * 60 * 1000);
 
     await db.insert(sessions).values({
       merchantId: merchantData.id,
+      tokenPrefix,
       tokenHash,
       userAgent: userAgent || null,
       ipAddress: ipAddress || null,
@@ -233,20 +264,26 @@ export class AuthService {
   }
 
   /**
-   * Validate a session token
+   * Validate a session token using fast prefix lookup
    */
   async validateSession(token: string): Promise<{ merchantId: string; valid: boolean }> {
     const db = this.databaseService.getDb();
     const now = new Date();
+    const tokenPrefix = this.generateTokenPrefix(token);
 
-    const sessionList = await db
+    // Fast lookup by prefix (indexed), then verify full hash
+    const candidateSessions = await db
       .select()
       .from(sessions)
-      .where(and(gt(sessions.expiresAt, now)))
-      .limit(100); // Fetch recent sessions to check
+      .where(
+        and(
+          eq(sessions.tokenPrefix, tokenPrefix),
+          gt(sessions.expiresAt, now),
+        ),
+      )
+      .limit(5);
 
-    // Find matching session by comparing token hash
-    for (const session of sessionList) {
+    for (const session of candidateSessions) {
       const isValid = await PasswordUtil.compare(token, session.tokenHash);
       if (isValid) {
         // Update last seen
@@ -271,14 +308,20 @@ export class AuthService {
   async revokeSession(token: string): Promise<void> {
     const db = this.databaseService.getDb();
     const now = new Date();
+    const tokenPrefix = this.generateTokenPrefix(token);
 
-    const sessionList = await db
+    const candidateSessions = await db
       .select()
       .from(sessions)
-      .where(and(gt(sessions.expiresAt, now)))
-      .limit(100);
+      .where(
+        and(
+          eq(sessions.tokenPrefix, tokenPrefix),
+          gt(sessions.expiresAt, now),
+        ),
+      )
+      .limit(5);
 
-    for (const session of sessionList) {
+    for (const session of candidateSessions) {
       const isValid = await PasswordUtil.compare(token, session.tokenHash);
       if (isValid) {
         await db.update(sessions).set({ revokedAt: now }).where(eq(sessions.id, session.id));

@@ -44,40 +44,10 @@ export class CategoryController {
   async listPublicCategories(
     @Query('merchantSlug') merchantSlug?: string,
   ): Promise<BaseResponseDto<CategoryResponseDto[]>> {
-    // For MVP, if no merchantSlug provided, use a default or first merchant
-    // In production, this would come from subdomain or routing
-    const db = this.categoryService['databaseService'].getDb();
-    const { merchants } = await import('../../shared/database/schema');
-    const { eq } = await import('drizzle-orm');
-
-    let merchantId = merchantSlug;
+    const merchantId = await this.categoryService.resolveMerchantId(merchantSlug);
 
     if (!merchantId) {
-      // Get first active merchant as default for MVP
-      const merchantList = await db
-        .select()
-        .from(merchants)
-        .where(eq(merchants.status, 'active'))
-        .limit(1);
-
-      if (merchantList.length > 0) {
-        merchantId = merchantList[0].id;
-      } else {
-        // Return empty list if no merchants exist
-        return new BaseResponseDto([]);
-      }
-    } else {
-      // Look up merchant by slug
-      const merchantList = await db
-        .select()
-        .from(merchants)
-        .where(eq(merchants.slug, merchantSlug as string))
-        .limit(1);
-
-      if (merchantList.length === 0) {
-        return new BaseResponseDto([]);
-      }
-      merchantId = merchantList[0].id;
+      return new BaseResponseDto([]);
     }
 
     const categories = await this.categoryService.listActiveCategories(merchantId);

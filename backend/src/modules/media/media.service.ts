@@ -1,5 +1,5 @@
 // path: backend/src/modules/media/media.service.ts
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../shared/database/database.service';
 import { eq, and, desc } from 'drizzle-orm';
@@ -19,7 +19,7 @@ const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
 
 @Injectable()
-export class MediaService {
+export class MediaService implements OnModuleInit {
   private readonly logger = new Logger(MediaService.name);
   private readonly uploadDir: string;
   private readonly baseUrl: string;
@@ -31,7 +31,10 @@ export class MediaService {
   ) {
     this.uploadDir = this.configService.get<string>('UPLOAD_DIR', 'uploads');
     this.baseUrl = this.configService.get<string>('BASE_URL', 'http://localhost:3000');
-    void this.ensureUploadDirectory();
+  }
+
+  async onModuleInit(): Promise<void> {
+    await this.ensureUploadDirectory();
   }
 
   private async ensureUploadDirectory(): Promise<void> {

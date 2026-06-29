@@ -28,6 +28,7 @@ export const sessions = pgTable(
     merchantId: uuid('merchant_id')
       .notNull()
       .references(() => merchants.id, { onDelete: 'cascade' }),
+    tokenPrefix: varchar('token_prefix', { length: 16 }).notNull().unique(),
     tokenHash: text('token_hash').notNull().unique(),
     userAgent: text('user_agent'),
     ipAddress: varchar('ip_address', { length: 64 }),
@@ -39,6 +40,7 @@ export const sessions = pgTable(
   (table) => ({
     merchantIdx: index('sessions_merchant_id_idx').on(table.merchantId),
     expiresAtIdx: index('sessions_expires_at_idx').on(table.expiresAt),
+    tokenPrefixIdx: index('sessions_token_prefix_idx').on(table.tokenPrefix),
   }),
 );
 

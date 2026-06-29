@@ -11,6 +11,8 @@ describe('Auth API Contract', () => {
   let pool: Pool;
 
   beforeAll(async () => {
+    process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
+    process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
     const dbPassword = process.env.DB_PASSWORD || 'postgres';
     const connectionString = process.env.DATABASE_URL ||
       `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;

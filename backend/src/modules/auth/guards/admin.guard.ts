@@ -10,7 +10,8 @@ export class AdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
 
-    const merchant = (request as unknown as { merchant: unknown }).merchant;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const merchant = (request as any).merchant as { role?: string } | undefined;
 
     if (!merchant) {
       throw new ForbiddenException({
@@ -19,17 +20,12 @@ export class AdminGuard implements CanActivate {
       });
     }
 
-    void merchant;
-
-    // For MVP, we'll consider all authenticated merchants as admins
-    // In production, you would check against actual roles/permissions
-    // const isAdmin = merchant.roles?.includes('admin');
-    // if (!isAdmin) {
-    //   throw new ForbiddenException({
-    //     code: ErrorCode.AUTH_ADMIN_REQUIRED,
-    //     message: 'Admin access required',
-    //   });
-    // }
+    if (merchant.role !== 'admin') {
+      throw new ForbiddenException({
+        code: ErrorCode.AUTH_ADMIN_REQUIRED,
+        message: 'Admin access required',
+      });
+    }
 
     return true;
   }

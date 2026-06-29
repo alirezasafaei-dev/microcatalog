@@ -43,6 +43,13 @@ export class EnvironmentVariables {
   @Min(1024)
   @Max(65535)
   PORT?: number;
+
+  @IsString()
+  JWT_SECRET!: string;
+
+  @IsOptional()
+  @IsString()
+  JWT_EXPIRES_IN?: string;
 }
 
 export function validate(config: Record<string, unknown>) {

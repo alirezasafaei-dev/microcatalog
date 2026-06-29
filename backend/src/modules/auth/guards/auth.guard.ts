@@ -32,24 +32,14 @@ export class AuthGuard implements CanActivate {
     }
 
     // Attach merchant data and token to request for use in controllers
-    const db = this.authService['databaseService'].getDb();
-    const { merchants } = await import('../../../shared/database/schema');
-    const { eq } = await import('drizzle-orm');
+    const merchant = await this.authService.getMerchantById(validation.merchantId);
 
-    const merchantList = await db
-      .select()
-      .from(merchants)
-      .where(eq(merchants.id, validation.merchantId))
-      .limit(1);
-
-    if (merchantList.length === 0) {
+    if (!merchant) {
       throw new UnauthorizedException({
         code: ErrorCode.AUTH_MERCHANT_NOT_FOUND,
         message: 'Merchant not found',
       });
     }
-
-    const merchant = merchantList[0];
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (request as any).merchant = {
@@ -58,6 +48,7 @@ export class AuthGuard implements CanActivate {
       displayName: merchant.displayName,
       slug: merchant.slug,
       bio: merchant.bio || undefined,
+      role: merchant.role,
       status: merchant.status,
       createdAt: merchant.createdAt.toISOString(),
     };
