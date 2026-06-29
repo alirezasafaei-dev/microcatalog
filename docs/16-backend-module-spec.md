@@ -202,19 +202,17 @@ Audit-required actions:
 Production MVP modules:
 
 1. `auth`
-2. `user`
-3. `admin-user`
-4. `category`
-5. `product`
-6. `media`
-7. `health`
-8. `audit`
-9. `shared`
+2. `merchant`
+3. `category`
+4. `product`
+5. `media`
+6. `health`
+7. `audit`
+8. `shared`
 
 Notes:
 - `shared` is not a dumping ground
 - `audit` may start minimal but must exist conceptually
-- `admin-user` may remain thin in MVP
 - if storefront logic stays simple, public catalog endpoints may be served by `product` and `category` modules directly
 
 ---
@@ -251,13 +249,7 @@ src/
         providers/
         persistence/
 
-    user/
-      presentation/
-      application/
-      domain/
-      infrastructure/
-
-    admin-user/
+    merchant/
       presentation/
       application/
       domain/
@@ -363,7 +355,7 @@ Endpoints:
 - `POST /api/v1/auth/otp/request`
 - `POST /api/v1/auth/otp/verify`
 - `GET /api/v1/auth/session`
-- `POST /api/v1/auth/logout`
+- `DELETE /api/v1/auth/session`
 
 Primary use cases:
 - `RequestOtpUseCase`
@@ -424,77 +416,78 @@ Expected business errors:
 
 ---
 
-## 9. User Module Specification
+## 9. Merchant Module Specification
 
 ## 9.1 Responsibilities
 
-User module owns:
-- user identity record
-- user profile read endpoint for current authenticated principal
-- user persistence basics
-- role and active-state fields at entity level
+Merchant module owns:
+- merchant profile management
+- merchant settings management
+- profile update with slug uniqueness check
 
-User module does not own:
+Merchant module does not own:
 - OTP lifecycle
 - session lifecycle
-- admin-only user listing operations if separated into `admin-user`
+- admin-only user listing operations
 
 ---
 
 ## 9.2 Public API Surface
 
 Endpoints:
-- `GET /api/v1/me`
+- `GET /api/v1/admin/merchant/profile`
+- `PATCH /api/v1/admin/merchant/profile`
+- `GET /api/v1/admin/merchant/settings`
+- `PATCH /api/v1/admin/merchant/settings`
 
 Use cases:
-- `GetMyProfileUseCase`
+- `GetMerchantProfileUseCase`
+- `UpdateMerchantProfileUseCase`
+- `GetMerchantSettingsUseCase`
+- `UpdateMerchantSettingsUseCase`
+
+Authorization:
+- admin only
 
 ---
 
 ## 9.3 Domain Concepts
 
 Entity:
-- `User`
+- `MerchantProfile`
+- `MerchantSettings`
 
-Core fields:
+Core profile fields:
 - `id`
-- `mobile`
-- `role`
-- `isActive`
-- `createdAt`
-- `lastLoginAt`
+- `phone`
+- `displayName`
+- `slug`
+- `bio`
+- `status`
+
+Core settings fields:
+- `theme`
+- `contactPhone`
+- `contactWhatsapp`
+- `address`
+- `locationLat`
+- `locationLng`
 
 Rules:
-- mobile must be unique
-- role values must be controlled enum
-- deactivated users must be denied authentication if policy enabled
+- slug must be unique across merchants
+- profile update must validate slug uniqueness
+- settings are per-merchant configuration
 
 ---
 
-## 10. Admin User Module Specification
+## 9.4 Merchant Dependencies
 
-## 10.1 Responsibilities
+May depend on:
+- `DatabaseModule`
+- `AuthModule`
 
-Admin user module owns:
-- admin-visible user listing
-- future admin role updates if introduced
-- admin-side filters/search for user directory
-
-MVP scope:
-- read-only list endpoint is enough unless explicit role management is required
-
----
-
-## 10.2 Public API Surface
-
-Endpoints:
-- `GET /api/v1/admin/users`
-
-Use cases:
-- `ListUsersForAdminUseCase`
-
-Authorization:
-- admin only
+Must not depend on:
+- product/category/media internals
 
 ---
 

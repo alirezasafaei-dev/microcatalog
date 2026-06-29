@@ -247,7 +247,7 @@ Successful response data:
 ### Logout
 
 ```http
-POST /api/v1/auth/logout
+DELETE /api/v1/auth/session
 Authorization: Bearer <token>
 ```
 
@@ -461,8 +461,8 @@ deleted
 ## 8.3 User Role
 
 text
-customer
 admin
+merchant
 
 ## 8.4 Availability Status
 
@@ -595,7 +595,7 @@ json
 
 ### Endpoint
 http
-POST /api/v1/auth/logout
+DELETE /api/v1/auth/session
 
 ### Auth
 Required
@@ -654,11 +654,6 @@ GET /api/v1/products?page=1&pageSize=20&categoryId=cat_001&sort=createdAt:desc
 "status": "published",
 "priceAmount": 325000000,
 "priceCurrency": "IRR",
-"availabilityStatus": "in_stock",
-"thumbnail": {
-"url": "https://example.com/uploads/products/prd_001/thumb.webp",
-"alt": "iPhone 13 128GB"
-},
 "category": {
 "id": "cat_001",
 "name": "موبایل"
@@ -701,38 +696,11 @@ Return full public view of one published product.
 "status": "published",
 "priceAmount": 325000000,
 "priceCurrency": "IRR",
-"availabilityStatus": "in_stock",
-"category": {
-"id": "cat_001",
-"name": "موبایل",
-"slug": "mobile"
-},
-"media": [
-{
-"id": "med_001",
-"type": "image",
-"url": "https://example.com/uploads/products/prd_001/1.webp",
-"alt": "نمای جلویی"
-}
-],
-"attributes": [
-{
-"key": "storage",
-"label": "حافظه",
-"value": "128GB"
-},
-{
-"key": "color",
-"label": "رنگ",
-"value": "Midnight"
-}
-],
-"seo": {
-"metaTitle": "iPhone 13 128GB",
-"metaDescription": "مشخصات و قیمت آیفون 13"
-},
+"categoryId": "cat_001",
+"createdAt": "2026-04-26T10:30:00Z",
+"updatedAt": "2026-04-26T10:30:00Z",
 "publishedAt": "2026-04-26T10:30:00Z",
-"updatedAt": "2026-04-26T10:30:00Z"
+"archivedAt": null
   }
 }
 ```
@@ -790,6 +758,116 @@ Required
 "createdAt": "2026-04-26T10:30:00Z"
   }
 }
+
+---
+
+## 11.2 Merchant Profile & Settings
+
+## 11.2.1 Get Merchant Profile
+
+### Endpoint
+```http
+GET /api/v1/admin/merchant/profile
+Authorization: Bearer <token>
+```
+
+### Success Response
+```json
+{
+  "success": true,
+  "data": {
+    "id": "merchant-id",
+    "phone": "+15551234567",
+    "displayName": "Demo Seller",
+    "slug": "demo-seller",
+    "bio": "فروشنده رسمی محصولات اپل",
+    "status": "active",
+    "createdAt": "2026-04-26T10:30:00Z",
+    "updatedAt": "2026-04-26T10:30:00Z"
+  }
+}
+```
+
+## 11.2.2 Update Merchant Profile
+
+### Endpoint
+```http
+PATCH /api/v1/admin/merchant/profile
+Authorization: Bearer <token>
+```
+
+### Request Body
+```json
+{
+  "displayName": "فروشنده رسمی",
+  "slug": "official-seller",
+  "bio": "فروشنده رسمی محصولات اپل"
+}
+```
+
+### Success Response
+```json
+{
+  "success": true,
+  "data": {
+    "id": "merchant-id",
+    "updatedAt": "2026-04-26T10:45:00Z"
+  }
+}
+```
+
+## 11.2.3 Get Merchant Settings
+
+### Endpoint
+```http
+GET /api/v1/admin/merchant/settings
+Authorization: Bearer <token>
+```
+
+### Success Response
+```json
+{
+  "success": true,
+  "data": {
+    "theme": "light",
+    "contactPhone": "+15551234567",
+    "contactWhatsapp": "+15551234567",
+    "address": "تهران، خیابان ولیعصر",
+    "locationLat": 35.6892,
+    "locationLng": 51.3890
+  }
+}
+```
+
+## 11.2.4 Update Merchant Settings
+
+### Endpoint
+```http
+PATCH /api/v1/admin/merchant/settings
+Authorization: Bearer <token>
+```
+
+### Request Body
+```json
+{
+  "theme": "dark",
+  "contactPhone": "+15551234567",
+  "contactWhatsapp": "+15551234567",
+  "address": "تهران، خیابان ولیعصر",
+  "locationLat": 35.6892,
+  "locationLng": 51.3890
+}
+```
+
+### Success Response
+```json
+{
+  "success": true,
+  "data": {
+    "updatedAt": "2026-04-26T10:45:00Z"
+  }
+}
+```
 
 ---
 
@@ -939,12 +1017,10 @@ json
 "status": "draft",
 "priceAmount": 325000000,
 "priceCurrency": "IRR",
-"availabilityStatus": "in_stock",
 "category": {
 "id": "cat_001",
 "name": "موبایل"
 },
-"mediaCount": 3,
 "createdAt": "2026-04-26T10:30:00Z",
 "updatedAt": "2026-04-26T10:30:00Z"
 }
@@ -970,23 +1046,10 @@ json
 {
   "title": "iPhone 13 128GB",
   "slug": "iphone-13-128",
-  "summary": "گوشی موبایل اپل",
   "description": "توضیحات کامل محصول",
   "categoryId": "cat_001",
   "priceAmount": 325000000,
-  "priceCurrency": "IRR",
-  "availabilityStatus": "in_stock",
-  "attributes": [
-{
-"key": "storage",
-"label": "حافظه",
-"value": "128GB"
-}
-  ],
-  "seo": {
-"metaTitle": "iPhone 13 128GB",
-"metaDescription": "مشخصات و قیمت آیفون 13"
-  }
+  "priceCurrency": "IRR"
 }
 
 ### Validation
@@ -995,7 +1058,6 @@ json
 - `categoryId` must exist
 - `priceAmount >= 0`
 - `priceCurrency = IRR` in MVP
-- `attributes` optional, bounded list size
 - product initial status is always `draft`
 
 ### Success Response
@@ -1037,30 +1099,11 @@ json
 "status": "draft",
 "priceAmount": 325000000,
 "priceCurrency": "IRR",
-"availabilityStatus": "in_stock",
 "categoryId": "cat_001",
-"attributes": [
-{
-"key": "storage",
-"label": "حافظه",
-"value": "128GB"
-}
-],
-"seo": {
-"metaTitle": "iPhone 13 128GB",
-"metaDescription": "مشخصات و قیمت آیفون 13"
-},
-"media": [
-{
-"id": "med_001",
-"status": "ready",
-"url": "https://example.com/uploads/products/prd_001/1.webp",
-"sortOrder": 1
-}
-],
 "createdAt": "2026-04-26T10:30:00Z",
 "updatedAt": "2026-04-26T10:30:00Z",
-"publishedAt": null
+"publishedAt": null,
+"archivedAt": null
   }
 }
 
@@ -1079,20 +1122,7 @@ json
 {
   "title": "iPhone 13 128GB CH",
   "summary": "نسخه CH",
-  "priceAmount": 319000000,
-  "availabilityStatus": "in_stock",
-  "attributes": [
-{
-"key": "storage",
-"label": "حافظه",
-"value": "128GB"
-},
-{
-"key": "color",
-"label": "رنگ",
-"value": "Midnight"
-}
-  ]
+  "priceAmount": 319000000
 }
 
 ### Success Response

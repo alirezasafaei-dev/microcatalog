@@ -71,6 +71,9 @@
 
 ## Authorization Rules
 
+- RBAC with merchant/admin roles enforced on all admin endpoints
+- first registered merchant automatically receives admin role
+- AdminGuard checks `merchant.role === 'admin'` before granting access
 - every write endpoint must verify merchant ownership
 - public endpoints must only expose published data
 - internal admin access must be explicit and auditable

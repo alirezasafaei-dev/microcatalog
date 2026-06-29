@@ -282,12 +282,15 @@ Suggested MVP route ownership:
 - `/profile` → `profile`
 
 ### Admin routes
-- `/admin/categories` → `admin-category`
-- `/admin/categories/new` → `admin-category`
-- `/admin/categories/:id/edit` → `admin-category`
+- `/admin` → `admin` (dashboard)
+- `/admin/login` → `auth`
 - `/admin/products` → `admin-product`
 - `/admin/products/new` → `admin-product`
 - `/admin/products/:id/edit` → `admin-product`
+- `/admin/categories` → `admin-category`
+- `/admin/categories/new` → `admin-category`
+- `/admin/categories/:id/edit` → `admin-category`
+- `/admin/profile` → `admin-merchant`
 - `/admin/media` or modal/media flows → `admin-media`
 
 ### Operational routes
