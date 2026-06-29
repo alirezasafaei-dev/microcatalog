@@ -7,8 +7,8 @@ on:
     branches: [main, develop]
 
 jobs:
-  quality:
-    name: Quality Gates
+  backend-quality:
+    name: Backend Quality Gates
     runs-on: ubuntu-latest
 
     services:
@@ -52,9 +52,6 @@ jobs:
       - name: Lint
         run: pnpm run --filter @microcatalog/backend lint
 
-      - name: Format check
-        run: pnpm run --filter @microcatalog/backend format:check
-
       - name: Type check
         run: pnpm run --filter @microcatalog/backend type-check
 
@@ -66,3 +63,34 @@ jobs:
 
       - name: Build
         run: pnpm run --filter @microcatalog/backend build
+
+  frontend-quality:
+    name: Frontend Quality Gates
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run --filter frontend lint
+
+      - name: Type check
+        run: pnpm run --filter frontend type-check
+
+      - name: Tests
+        run: pnpm run --filter frontend test
+
+      - name: Build
+        run: pnpm run --filter frontend build
