@@ -13,6 +13,7 @@ describe('Product & Category API Contract', () => {
   let authToken: string;
   let merchantId: string;
   let categoryId: string;
+  let productId: string;
 
   beforeAll(async () => {
     process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
@@ -42,6 +43,7 @@ describe('Product & Category API Contract', () => {
       phone: '+989120000099',
       displayName: 'Test Store',
       slug: 'test-store',
+      role: 'admin',
       status: 'active',
       isActive: true,
     });

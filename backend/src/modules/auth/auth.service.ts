@@ -1,7 +1,7 @@
 // path: backend/src/modules/auth/auth.service.ts
 import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, gt, sql } from 'drizzle-orm';
+import { eq, and, gt, sql, isNull, desc } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../shared/database/database.service';
 import { otpChallenges, sessions, merchants, merchantSettings } from '../../shared/database/schema';
@@ -129,8 +129,8 @@ export class AuthService {
     const challenges = await db
       .select()
       .from(otpChallenges)
-      .where(and(eq(otpChallenges.phone, phone), gt(otpChallenges.expiresAt, now)))
-      .orderBy(otpChallenges.createdAt)
+      .where(and(eq(otpChallenges.phone, phone), gt(otpChallenges.expiresAt, now), isNull(otpChallenges.consumedAt)))
+      .orderBy(desc(otpChallenges.createdAt))
       .limit(1);
 
     if (challenges.length === 0) {

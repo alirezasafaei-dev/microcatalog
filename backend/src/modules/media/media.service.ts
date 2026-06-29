@@ -5,7 +5,7 @@ import { DatabaseService } from '../../shared/database/database.service';
 import { eq, and, desc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
-import { join } from 'path';
+import { join, dirname } from 'path';
 import { mediaObjects, productMedia, products } from '../../shared/database/schema';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { MediaUploadDto } from './dto/media-upload.dto';
@@ -76,7 +76,7 @@ export class MediaService implements OnModuleInit {
 
   private async saveFile(objectKey: string, buffer: Buffer): Promise<void> {
     const filePath = join(process.cwd(), this.uploadDir, objectKey);
-    const directory = join(process.cwd(), this.uploadDir, 'products');
+    const directory = join(process.cwd(), this.uploadDir, dirname(objectKey));
 
     try {
       await fs.mkdir(directory, { recursive: true });
