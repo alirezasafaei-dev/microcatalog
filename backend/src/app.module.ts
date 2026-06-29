@@ -7,7 +7,7 @@ import { DatabaseModule } from './shared/database/database.module';
 import { validate } from './config/env.validation';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { UsersModule } from './modules/users/users.module';
+import { MerchantModule } from './modules/merchant/merchant.module';
 import { ProductModule } from './modules/product/product.module';
 import { CategoryModule } from './modules/category/category.module';
 import { MediaModule } from './modules/media/media.module';
@@ -35,7 +35,7 @@ import { MediaModule } from './modules/media/media.module';
     DatabaseModule,
     HealthModule,
     AuthModule,
-    UsersModule,
+    MerchantModule,
     ProductModule,
     CategoryModule,
     MediaModule,
