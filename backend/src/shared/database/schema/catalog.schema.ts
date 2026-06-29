@@ -44,6 +44,7 @@ export const products = pgTable(
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
     title: varchar('title', { length: 180 }).notNull(),
     slug: varchar('slug', { length: 180 }).notNull(),
+    summary: varchar('summary', { length: 500 }),
     description: text('description'),
     priceText: varchar('price_text', { length: 80 }),
     status: productStatus('status').notNull().default('draft'),

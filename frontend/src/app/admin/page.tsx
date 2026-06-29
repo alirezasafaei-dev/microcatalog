@@ -8,6 +8,7 @@ export default function AdminDashboardPage() {
   const [productCount, setProductCount] = useState(0);
   const [categoryCount, setCategoryCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     async function load() {
@@ -18,8 +19,8 @@ export default function AdminDashboardPage() {
         ]);
         setProductCount(products.meta?.total ?? products.items.length);
         setCategoryCount(Array.isArray(categories) ? categories.length : 0);
-      } catch {
-        // ignore
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'خطا در بارگذاری اطلاعات');
       } finally {
         setLoading(false);
       }
@@ -29,6 +30,15 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return <div className="text-gray-500">در حال بارگذاری...</div>;
+  }
+
+  if (error) {
+    return (
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 mb-6">داشبورد</h1>
+        <div className="p-4 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">{error}</div>
+      </div>
+    );
   }
 
   return (

@@ -1,6 +1,7 @@
 import { fetchApi } from './api';
 
 const TOKEN_KEY = 'microcatalog_token';
+const TOKEN_EXPIRY_KEY = 'microcatalog_token_expiry';
 
 interface SessionResponse {
   token: string;
@@ -30,21 +31,34 @@ export async function verifyOtp(phone: string, otp: string): Promise<SessionResp
   });
   if (result.token) {
     localStorage.setItem(TOKEN_KEY, result.token);
+    localStorage.setItem(TOKEN_EXPIRY_KEY, result.expiresAt);
   }
   return result;
 }
 
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+
+  const token = localStorage.getItem(TOKEN_KEY);
+  const expiry = localStorage.getItem(TOKEN_EXPIRY_KEY);
+
+  if (!token) return null;
+
+  if (expiry && new Date(expiry) < new Date()) {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_EXPIRY_KEY);
+    return null;
+  }
+
+  return token;
 }
 
 export async function logout(): Promise<void> {
   const token = getToken();
   if (token) {
     try {
-      await fetchApi<{ success: boolean; message: string }>('/auth/session', {
-        method: 'DELETE',
+      await fetchApi<{ success: boolean; message: string }>('/auth/logout', {
+        method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
     } catch {
@@ -52,9 +66,9 @@ export async function logout(): Promise<void> {
     }
   }
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_EXPIRY_KEY);
 }
 
 export function isAuthenticated(): boolean {
-  if (typeof window === 'undefined') return false;
-  return !!localStorage.getItem(TOKEN_KEY);
+  return getToken() !== null;
 }

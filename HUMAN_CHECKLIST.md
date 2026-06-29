@@ -1,62 +1,53 @@
 # چک‌لیست کارهای مورد نیاز انسان
 
 **آخرین به‌روزرسانی:** 2026-06-29
-**وضعیت پروژه:** MVP قابل build/test/run — 62 تست pass، type-check + lint پاک
+**وضعیت:** MVP قابل build/test/run — 62 تست pass، quality gates پاک
 
 ---
 
 ## 🔴 فوری — قبل از deployment
 
-### 1. اجرای Seed Script
+### 1. تغییر JWT_SECRET
 ```bash
-cd backend && pnpm db:seed
+cd backend
+# مقدار فعلی: dev-secret-change-in-production
+# مقدار جدید:
+openssl rand -hex 32
+# سپس در backend/.env قرار دهید
 ```
-- merchant demo با شماره `+989120000001` و OTP `123456` ایجاد می‌کند
-- 3 دسته‌بندی + 4 محصول demo ایجاد می‌کند
-- **توجه:** تمام جداول را truncate می‌کند (dangerous در production)
 
-### 2. تغییر JWT_SECRET در Production
-فایل `backend/.env`:
-```
-JWT_SECRET=<یک رشته تصادفی قوی حداقل 32 کاراکتر>
-```
-Generate: `openssl rand -hex 32`
-
-### 3. تغییر DB_PASSWORD در Production
+### 2. تغییر DB_PASSWORD
 ```bash
-# PostgreSQL default password را تغییر دهید
-# هم در docker-compose و هم در backend/.env
+# در backend/.env و docker-compose.yml
+# مقدار فعلی: postgres (قابل قبول فقط برای dev)
 ```
 
-### 4. بررسی CORS_ORIGIN
-مطمئن شوید `CORS_ORIGIN` در `backend/.env` با آدرس دامنه production مطابقت دارد.
-
----
-
-## 🟡 کوتاه‌مدت — قبل از راه‌اندازی عمومی
-
-### 5. ساخت PM2 Ecosystem File
-یک فایل `ecosystem.config.js` برای مدیریت backend با PM2 بسازید:
+### 3. ساخت PM2 Ecosystem File
+یک فایل `ecosystem.config.js` در root بسازید:
 ```js
 module.exports = {
   apps: [{
     name: 'microcatalog-backend',
     script: 'dist/main.js',
     cwd: './backend',
-    env: { NODE_ENV: 'production', PORT: 3000 },
+    env: {
+      NODE_ENV: 'production',
+      PORT: 3000,
+    },
     instances: 1,
     autorestart: true,
+    max_memory_restart: '256M',
   }]
 };
 ```
 
-### 6. پیکربندی Nginx Reverse Proxy
-فایل `ops/nginx/microcatalog.conf` موجود است — باید:
-- SSL/TLS با Let's Encrypt تنظیم شود
-- آدرس دامنه جایگزین `localhost` شود
-- `proxy_pass` برای `/uploads/` مستقیم به فایل‌ها باشد (نه به backend)
+### 4. پیکربندی Nginx با TLS
+- فایل `ops/nginx/microcatalog.conf` موجود است اما TLS ندارد
+- Let's Encrypt نصب و پیکربندی کنید
+- HTTP → HTTPS redirect اضافه کنید
+- `server_tokens off` اضافه کنید
 
-### 7. تنظیم Firewall (UFW)
+### 5. تنظیم Firewall
 ```bash
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
@@ -64,14 +55,11 @@ sudo ufw allow 22/tcp
 sudo ufw enable
 ```
 
-### 8. تنظیم Log Rotation
-لاگ‌های backend در `backend/logs/` ذخیره می‌شوند. مطمئن شوید logrotate تنظیم شده.
-
 ---
 
-## 🟢 بهبودها — بعد از انتشار اولیه
+## 🟡 قبل از انتشار عمومی
 
-### 9. تست دستی End-to-End
+### 6. تست دستی End-to-End
 - [ ] OTP login با شماره جدید
 - [ ] ساخت دسته‌بندی
 - [ ] ساخت محصول
@@ -79,57 +67,65 @@ sudo ufw enable
 - [ ] انتشار محصول
 - [ ] مشاهده در catalog عمومی
 - [ ] بایگانی محصول
+- [ ] ویرایش پروفایل
+- [ ] ویرایش تنظیمات
 
-### 10. تست در مرورگر موبایل
+### 7. تست در مرورگر موبایل
 - [ ] Homepage در موبایل (RTL)
 - [ ] Product detail در موبایل
 - [ ] Admin login در موبایل
+- [ ] Admin sidebar در موبایل (نیاز به responsive دارد)
 
-### 11. تست عملکرد
-- [ ] بررسی پاسخ health endpoint زیر 200ms
-- [ ] بررسی لیست محصولات با 100+ آیتم
-
-### 12. پشتیبان‌گیری
-- [ ] اسکریپت پشتیبان PostgreSQL بنویسید
-- [ ] cron job برای پشتیبان روزانه تنظیم کنید
-
----
-
-## ⚪ اختیاری — بهبودهای آینده
-
-### 13. CI در GitHub Actions
-- [ ] بررسی اینکه CI workflow روی remote اجرا می‌شود
-- [ ] اضافه کردن badge به README
-
-### 14. Redis
-- [ ] Redis در Docker Compose تعریف شده ولی استفاده نمی‌شود
-- [ ] Caching برای product listing در نظر بگیرید
-
-### 15. Search
-- [ ] Full-text search برای محصولات ( Currently only title matching)
-
----
-
-## 📋 اطلاعات مفید
-
-### دسترسی به سرویس‌ها
-| سرویس | آدرس | پورت |
-|-------|------|------|
-| Backend API | http://localhost:3000 | 3000 |
-| Frontend | http://localhost:3001 | 3001 |
-| PostgreSQL | localhost:5432 | 5432 |
-| Swagger | http://localhost:3000/api/v1/docs | 3000 |
-
-### دسترسی Demo
-| فیلد | مقدار |
-|------|-------|
-| Phone | `+989120000001` |
-| OTP (dev) | `123456` (فقط بعد از seed) |
-| Slug | `demo-store` |
-
-### دستورات مفید
+### 8. Seed Script اجرا شود
 ```bash
-# اجرای مجدد seed
+cd backend && pnpm db:seed
+# demo merchant: +989120000001, OTP: 123456
+```
+
+### 9. Log Rotation
+```bash
+# backend/logs/ directory
+# logrotate config برای daily rotation
+```
+
+---
+
+## 🟢 بهبودهای آینده
+
+### 10. Database Transactions
+multi-step operations نیاز به transaction دارند:
+- [ ] verifyOtp (merchant create + settings + session)
+- [ ] product publish/archive (update + history)
+- [ ] media upload/delete (multiple table inserts)
+
+### 11. DB-level Unique Constraints
+- [ ] products: unique on (merchant_id, slug)
+- [ ] categories: unique on (merchant_id, slug)
+- [ ] product_media: unique on (product_id, media_id)
+
+### 12. فونت فارسی
+globals.css از Arial استفاده می‌کند — فونت Vazirmatn یا IRANSansX اضافه کنید.
+
+### 13. Admin CRUD Forms
+- [ ] Create/Edit product form
+- [ ] Create/Edit category form
+
+### 14. Product Media در کارت
+ProductCard همیشه placeholder نشان می‌دهد — تصویر واقعی اضافه کنید.
+
+### 15. Redis Caching
+در docker-compose تعریف شده ولی استفاده نمی‌شود — caching برای product listing.
+
+### 16. پشتیبان‌گیری
+- [ ] اسکریپت پشتیبان PostgreSQL
+- [ ] cron job برای پشتیبان روزانه
+
+---
+
+## 📋 دستورات مفید
+
+```bash
+# اجرای seed
 cd backend && pnpm db:seed
 
 # rebuild backend
@@ -146,8 +142,26 @@ pnpm --filter frontend type-check
 # lint
 pnpm --filter backend lint
 pnpm --filter frontend lint
+
+# اجرا
+cd backend && node dist/main.js
+pnpm dev:frontend
 ```
 
 ---
 
-**نکته:** این فایل را بعد از انجام هر آیتم به‌روزرسانی کنید.
+## 📊 دسترسی‌ها
+
+| سرویس | آدرس | پورت |
+|-------|------|------|
+| Backend API | http://localhost:3000 | 3000 |
+| Frontend | http://localhost:3001 | 3001 |
+| PostgreSQL | localhost:5432 | 5432 |
+| Swagger | http://localhost:3000/api/v1/docs | 3000 |
+
+### Demo Credentials
+| فیلد | مقدار |
+|------|-------|
+| Phone | `+989120000001` |
+| OTP (dev) | `123456` (فقط بعد از seed) |
+| Slug | `demo-store` |

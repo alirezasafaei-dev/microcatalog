@@ -1,6 +1,6 @@
 // path: backend/src/modules/category/category.service.ts
 import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
-import { eq, desc, asc, and, count } from 'drizzle-orm';
+import { eq, desc, asc, and, count, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import { categories } from '../../shared/database/schema/catalog.schema';
 import { merchants } from '../../shared/database/schema/merchants.schema';
@@ -232,7 +232,11 @@ export class CategoryService {
         .select()
         .from(categories)
         .where(
-          and(eq(categories.merchantId, merchantId), eq(categories.slug, updateCategoryDto.slug)),
+          and(
+            eq(categories.merchantId, merchantId),
+            eq(categories.slug, updateCategoryDto.slug),
+            sql`${categories.id} != ${id}`,
+          ),
         )
         .limit(1);
 

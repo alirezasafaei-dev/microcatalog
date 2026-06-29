@@ -1,7 +1,7 @@
 // Base API client with fetch wrapper and error handling
 import type { ApiResult, ApiErrorResponse } from './types';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 
 class ApiError extends Error {
   public code: string;
@@ -26,10 +26,16 @@ async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> 
       'Content-Type': 'application/json',
       ...options?.headers,
     },
-    credentials: 'include', // For cookie-based session auth
+    credentials: 'include',
   });
 
-  const data = (await response.json()) as ApiResult<T>;
+  const text = await response.text();
+  let data: ApiResult<T>;
+  try {
+    data = JSON.parse(text) as ApiResult<T>;
+  } catch {
+    throw new Error(`HTTP ${response.status}: ${text.slice(0, 200)}`);
+  }
 
   if (!response.ok) {
     if (data.success === false) {

@@ -39,7 +39,8 @@ export default function AdminCategoriesPage() {
         <div className="text-gray-500">هیچ دسته‌بندی‌ای یافت نشد</div>
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-4 py-3 text-right font-medium text-gray-700">نام</th>
@@ -65,6 +66,7 @@ export default function AdminCategoriesPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

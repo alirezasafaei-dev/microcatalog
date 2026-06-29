@@ -5,6 +5,7 @@ import {
   IsUUID,
   IsInt,
   Min,
+  MinLength,
   Matches,
   MaxLength,
   IsArray,
@@ -17,7 +18,7 @@ export class UpdateProductDto {
   @ApiProperty({ description: 'Product title', required: false })
   @IsOptional()
   @IsString()
-  @Min(2)
+  @MinLength(2)
   @MaxLength(180)
   title?: string;
 

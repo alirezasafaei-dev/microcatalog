@@ -2,7 +2,7 @@
 import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq, and, gt, sql, isNull, desc } from 'drizzle-orm';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 import { DatabaseService } from '../../shared/database/database.service';
 import { otpChallenges, sessions, merchants, merchantSettings } from '../../shared/database/schema';
 import { PasswordUtil } from '../../shared/utils/password.util';
@@ -27,7 +27,7 @@ export class AuthService {
    * Generate a 6-digit OTP code
    */
   private generateOtp(): string {
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = randomInt(100000, 999999).toString();
     return otp;
   }
 

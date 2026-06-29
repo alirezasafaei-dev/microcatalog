@@ -1,8 +1,8 @@
 {
-  "name": "modular-monolith",
+  "name": "microcatalog",
   "version": "1.0.0",
   "private": true,
-  "description": "Modular Monolith - Backend (NestJS) + Frontend (Next.js)",
+  "description": "MicroCatalog - Lightweight digital storefront for Iranian small sellers",
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=9.0.0"
@@ -12,13 +12,12 @@
     "dev": "pnpm --parallel -r dev",
     "build": "pnpm -r build",
     "start": "pnpm --parallel -r start",
-    "install:all": "pnpm install",
-    "dev:backend": "pnpm --filter backend dev",
+    "dev:backend": "pnpm --filter @microcatalog/backend dev",
     "dev:frontend": "pnpm --filter frontend dev",
-    "build:backend": "pnpm --filter backend build",
+    "build:backend": "pnpm --filter @microcatalog/backend build",
     "build:frontend": "pnpm --filter frontend build",
     "lint": "pnpm -r lint",
-    "lint:fix": "eslint . --ext .ts,.tsx --fix",
+    "lint:fix": "pnpm -r lint:fix",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,md}\"",
     "test": "pnpm -r test",

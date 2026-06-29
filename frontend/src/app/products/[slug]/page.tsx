@@ -1,8 +1,7 @@
 // path: frontend/src/app/products/[slug]/page.tsx
 import { Metadata } from 'next';
 import ProductDetailClient from './ProductDetailClient';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+import { API_BASE_URL } from '@/lib/api';
 
 interface ProductMeta {
   title?: string;

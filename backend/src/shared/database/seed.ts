@@ -14,6 +14,11 @@ const DEMO_PHONE = '+989120000001';
 const DEMO_MERCHANT_SLUG = 'demo-store';
 
 async function seed(): Promise<void> {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('ERROR: Cannot run seed script in production environment');
+    process.exit(1);
+  }
+
   const connectionString = process.env.DATABASE_URL ||
     `postgresql://${process.env.DB_USER || 'postgres'}:${process.env.DB_PASSWORD || 'postgres'}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
 
@@ -46,6 +51,7 @@ async function seed(): Promise<void> {
     displayName: 'فروشگاه نمونه',
     slug: DEMO_MERCHANT_SLUG,
     bio: 'فروشگاه نمونه برای تست کاتالوگ محصولات',
+    role: 'admin',
     status: 'active',
     isActive: true,
   });

@@ -7,22 +7,30 @@ beforeEach(() => {
   mockFetch.mockReset();
 });
 
+function mockResponse(body: unknown, options?: { ok?: boolean; status?: number }) {
+  const text = JSON.stringify(body);
+  return {
+    ok: options?.ok ?? true,
+    status: options?.status ?? 200,
+    text: () => Promise.resolve(text),
+    json: () => Promise.resolve(body),
+  };
+}
+
 describe('fetchApi', () => {
   it('returns data on successful response', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve({ success: true, data: { id: '1', name: 'test' }, meta: {} }),
-    });
+    mockFetch.mockResolvedValueOnce(
+      mockResponse({ success: true, data: { id: '1', name: 'test' }, meta: {} }),
+    );
 
     const result = await fetchApi<{ id: string; name: string }>('/test');
     expect(result).toEqual({ id: '1', name: 'test' });
   });
 
   it('returns array data on successful response', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => ({ success: true, data: [{ id: '1' }, { id: '2' }], meta: {} }),
-    });
+    mockFetch.mockResolvedValueOnce(
+      mockResponse({ success: true, data: [{ id: '1' }, { id: '2' }], meta: {} }),
+    );
 
     const result = await fetchApi<{ id: string }[]>('/test');
     expect(result).toHaveLength(2);
@@ -30,14 +38,12 @@ describe('fetchApi', () => {
   });
 
   it('throws ApiError on HTTP error response', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 400,
-      json: () => ({
-        success: false,
-        error: { code: 'VALIDATION_ERROR', message: 'Invalid input' },
-      }),
-    });
+    mockFetch.mockResolvedValueOnce(
+      mockResponse(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'Invalid input' } },
+        { ok: false, status: 400 },
+      ),
+    );
 
     let err: unknown;
     try {
@@ -51,22 +57,20 @@ describe('fetchApi', () => {
   });
 
   it('throws ApiError when success is false even with ok status', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => ({
+    mockFetch.mockResolvedValueOnce(
+      mockResponse({
         success: false,
         error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' },
       }),
-    });
+    );
 
     await expect(fetchApi('/test')).rejects.toThrow(ApiError);
   });
 
   it('includes credentials and content-type headers', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => ({ success: true, data: null, meta: {} }),
-    });
+    mockFetch.mockResolvedValueOnce(
+      mockResponse({ success: true, data: null, meta: {} }),
+    );
 
     await fetchApi('/test');
     expect(mockFetch).toHaveBeenCalledWith(
@@ -82,9 +86,9 @@ describe('fetchApi', () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 500,
-      json: () => ({ success: true, data: null }),
+      text: () => Promise.resolve('<html>Internal Server Error</html>'),
     });
 
-    await expect(fetchApi('/test')).rejects.toThrow('HTTP error! status: 500');
+    await expect(fetchApi('/test')).rejects.toThrow('HTTP 500: <html>Internal Server Error</html>');
   });
 });

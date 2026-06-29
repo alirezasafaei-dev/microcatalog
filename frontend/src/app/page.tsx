@@ -13,6 +13,8 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -25,6 +27,7 @@ export default function HomePage() {
     async function loadData() {
       try {
         setLoading(true);
+        setLoadError(null);
 
         // Load categories
         const categoriesData = await getCategories();
@@ -43,13 +46,14 @@ export default function HomePage() {
         setTotal(productsData.meta.total);
       } catch (error) {
         console.error('Failed to load data:', error);
+        setLoadError('خطا در بارگذاری اطلاعات. لطفاً دوباره تلاش کنید.');
       } finally {
         setLoading(false);
       }
     }
 
     void loadData();
-  }, [currentPage, selectedCategory, searchQuery]);
+  }, [currentPage, selectedCategory, searchQuery, retryCount]);
 
   const handleCategoryChange = (categoryId: string | null) => {
     setSelectedCategory(categoryId);
@@ -87,6 +91,19 @@ export default function HomePage() {
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}
         />
+
+        {/* Error State */}
+        {loadError && !loading && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md text-center">
+            <p className="text-red-700 text-sm mb-2">{loadError}</p>
+            <button
+              onClick={() => setRetryCount((c) => c + 1)}
+              className="text-sm text-blue-600 hover:text-blue-800 underline"
+            >
+              تلاش مجدد
+            </button>
+          </div>
+        )}
 
         {/* Products Grid */}
         <div className="mt-8">

@@ -1,8 +1,6 @@
-import { ApiError } from './api';
+import { ApiError, API_BASE_URL } from './api';
 import { getToken } from './auth';
 import type { ApiResult } from './types';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 
 export async function fetchAuthApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const token = getToken();
@@ -18,7 +16,13 @@ export async function fetchAuthApi<T>(endpoint: string, options?: RequestInit): 
     credentials: 'include',
   });
 
-  const data = (await response.json()) as ApiResult<T>;
+  const text = await response.text();
+  let data: ApiResult<T>;
+  try {
+    data = JSON.parse(text) as ApiResult<T>;
+  } catch {
+    throw new Error(`HTTP ${response.status}: ${text.slice(0, 200)}`);
+  }
 
   if (!response.ok) {
     if (data.success === false) {
