@@ -20,6 +20,9 @@ logs/
 npm-debug.log*
 pnpm-debug.log*
 
+# Uploads (user content)
+uploads/
+
 # OS
 .DS_Store
 Thumbs.db

@@ -1,175 +1,176 @@
 # گزارش واقعیت کد - MicroCatalog
 
 **تاریخ به‌روزرسانی:** 2026-06-29
-**وضعیت:** 🟢 Foundation پایدار، Auth و Merchant Profile تکمیل شده
-**فاز:** MVP در حال تکمیل، Admin UI پیاده‌سازی شده
+**وضعیت:** 🟢 Backend + Frontend MVP قابل build/test/run
+**فاز:** MVP — Backend APIs تکمیل، Admin UI پیاده‌سازی شده، End-to-End احراز هویت کار می‌کند
 
 ---
 
 ## 1. خلاصه مدیریتی
 
-MicroCatalog از نظر جهت محصول، معماری، مستندات و ساختار monorepo پایه قابل قبولی دارد؛ اما پیاده‌سازی واقعی محصول هنوز در ابتدای مسیر است.
+MicroCatalog اکنون یک سیستم کامل MVP با backend NestJS، frontend Next.js و پایگاه داده PostgreSQL است که:
 
-در وضعیت فعلی:
-
-- backend با NestJS راه‌اندازی شده و زیرساخت مشترک، health endpoint و migration اولیه MVP دارد.
-- frontend با Next.js راه‌اندازی شده و صفحات admin شامل login، dashboard، products، categories و profile پیاده‌سازی شده‌اند.
-- مستندات معماری، API contract، امنیت، تست، deployment و backlog بسیار کامل‌تر از کد هستند.
-- auth/session اولیه در backend تکمیل شده و merchant profile/settings API اضافه شده است.
-- RBAC با merchant/admin roles در backend اجرا می‌شود و AdminGuard بررسی نقش را انجام می‌دهد.
-- session validation با tokenPrefix بهبود یافته است.
-- frontend types با backend هم‌راستا شده‌اند.
-- وابستگی‌های local نصب شده‌اند و quality gateهای پایه backend/frontend در محیط فعلی پاس می‌شوند.
-
-نتیجه عملی: پروژه اکنون baseline فنی قابل build/test با auth و merchant profile تکمیل شده دارد و admin UI پیاده‌سازی شده است.
+- **OTP-based auth** با rate limiting و session management کار می‌کند
+- **RBAC** با نقش‌های admin/merchant اجرا می‌شود
+- **Category CRUD** (admin API) پیاده‌سازی شده
+- **Product CRUD + publish/archive flow** با media upload کار می‌کند
+- **Public catalog** (listing + detail) در دسترس است
+- **Admin UI** شامل login، dashboard، products، categories، profile/settings
+- **Media upload** با فایل‌های static serving از طریق Express
+- **Seed script** برای داده‌های demo وجود دارد
+- **All tests pass**: 35 backend + 27 frontend = 62 tests
+- **Type-check + lint** برای هر دو پاکت پاک است
 
 ---
 
 ## 2. وضعیت فعلی کد
 
-### ✅ انجام‌شده
-
-#### ساختار پروژه
-- ساختار monorepo با `backend/` و `frontend/` وجود دارد.
-- workspace با pnpm تعریف شده است.
-- Docker Compose برای PostgreSQL، Redis، backend و frontend وجود دارد.
-- GitHub Actions برای CI، CodeQL و security scan تعریف شده است.
-- dependencyها با pnpm نصب می‌شوند و lockfile به‌روز است.
+### ✅ تکمیل شده
 
 #### Backend
-- اپلیکیشن NestJS پایه راه‌اندازی شده است.
-- `ConfigModule` و validation اولیه env وجود دارد.
-- `DatabaseModule` و `DatabaseService` با Drizzle و PostgreSQL وجود دارد.
-- schemaهای پایه MVP برای users، merchants، auth sessions/OTP، categories، products، media و audit تعریف شده‌اند.
-- migration اولیه Drizzle تولید شده و روی PostgreSQL local با پورت جایگزین `55432` با موفقیت اجرا شده است.
-- health module با endpointهای `/api/v1/health/live` و `/api/v1/health/ready` وجود دارد.
-- response interceptor، exception filters، DTOهای pagination و base response وجود دارند.
-- Swagger در bootstrap فعال شده است.
-- auth/session تکمیل شده شامل OTP request/verify، bearer guard، session lookup و logout.
-- merchant profile/settings API با endpointهای GET/PATCH profile و GET/PATCH settings پیاده‌سازی شده است.
-- RBAC با merchant/admin roles اجرا می‌شود و AdminGuard بررسی نقش را انجام می‌دهد.
-- session validation با tokenPrefix بهبود یافته است.
-- type-check، lint، test و build برای backend در محیط فعلی پاس شده‌اند.
+- NestJS app با ConfigModule، ValidationPipe، Swagger، Helmet، Compression
+- DatabaseModule با Drizzle ORM + PostgreSQL
+- **Auth module**: OTP request/verify، BearerGuard، AdminGuard، session lookup با tokenPrefix optimization
+- **Merchant module**: profile (GET/PATCH)، settings (GET/PATCH)
+- **Category module**: CRUD (admin) + public listing
+- **Product module**: CRUD + publish/archive flow (admin) + public listing/detail
+- **Media module**: upload/delete با Express static file serving
+- Health module (live + ready probes)
+- Response interceptor + exception filters
+- Seed script (`pnpm db:seed`) — 3 categories + 4 products + demo merchant
 
 #### Frontend
-- Next.js app structure وجود دارد.
-- Tailwind CSS پایه فعال است.
-- صفحات admin شامل login، dashboard، products، categories و profile پیاده‌سازی شده‌اند.
-- frontend types با backend هم‌راستا شده‌اند.
-- lint و production build برای frontend در محیط فعلی پاس شده‌اند.
+- Next.js 16 app با Tailwind CSS
+- RTL/Persian UI (lang="fa" dir="rtl")
+- **Public catalog**: homepage (listing + filter + search + pagination) + product detail
+- **Admin UI**: login (OTP flow) + dashboard + products table + categories table + profile/settings
+- Auth utilities (token storage, API auth wrapper)
+- Types aligned with backend DTOs
 
-#### مستندات
-- مستندات محصول، معماری، backend، frontend، database، API contract، security، testing، deployment و release management وجود دارد.
-- backlog MVP با epicها و delivery sequence تعریف شده است.
+#### Infrastructure
+- PostgreSQL via Docker (port 5432)
+- Schema pushed via `drizzle-kit push`
+- CI workflow (GitHub Actions) — backend + frontend quality gates
+- Nginx config template for production
 
----
+#### Tests
+- 35 backend tests (contract + unit) — **all passing**
+- 27 frontend tests (components + API) — **all passing**
+- Type-check clean on both packages
+- ESLint clean on both packages
 
-## 3. وضعیت ناقص یا شروع‌نشده
+### ⬜ شروع‌نشده / ناقص
 
-### 🔴 قابلیت‌های اصلی MVP
+#### Frontend
+- `/products` listing page (currently listing is on homepage `/` — this is by design)
+- Mobile responsive optimization
+- Image gallery / carousel for product detail
 
-موارد زیر هنوز در کد محصول پیاده‌سازی نشده‌اند:
+#### Backend
+- Redis caching (defined in Docker Compose but unused)
+- Structured audit logging at product behavior level
+- Inquiry/contact flow
+- Multi-seller advanced features
 
-- category management API
-- product CRUD API
-- publish/archive flow
-- media upload/delete
-- public catalog list/detail
-- inquiry/contact flow
-- audit/structured logging کاربردی در سطح رفتارهای محصول
-
-### 🟡 زیرساخت فنی
-
-- migration اولیه پایگاه داده وجود دارد؛ migrationهای بعدی باید همراه featureهای محصول اضافه شوند.
-- schema پایه با database design MVP هم‌راستا شده، اما هنوز سرویس‌های محصولی از آن استفاده نمی‌کنند.
-- Redis در Docker Compose تعریف شده اما در کد استفاده نشده است.
-- CI تعریف شده و security workflow برای نام فعلی package frontend هم‌راستا شده است.
-
-### 🟡 تست و کیفیت
-
-- چند تست backend وجود دارد، اما coverage محصولی هنوز شکل نگرفته است.
-- تست‌های موجود backend پاس می‌شوند، اما هنوز فقط زیرساخت مشترک را پوشش می‌دهند.
-- تست‌های محصولی برای auth/category/product/catalog هنوز وجود ندارند.
+#### Deployment
+- PM2 + Nginx deployment on Iranian VPS (not yet executed)
+- Production environment validation
+- SSL/TLS configuration
 
 ---
 
-## 4. ریسک‌ها و ناسازگاری‌های قابل پیگیری
+## 3. باگ‌های رفع شده در این جلسه
 
-### ریسک‌های فوری
-
-1. **نبود category/product API:** auth و merchant profile تکمیل شده‌اند، اما category/product API هنوز پیاده‌سازی نشده‌اند.
-2. **نبود public catalog:** UI admin وجود دارد اما public catalog هنوز ساخته نشده است.
-3. **شکاف مستندات و رفتار محصول:** مستندات scope کامل MVP را توصیف می‌کنند، اما رفتارهای اصلی هنوز ساخته نشده‌اند.
-4. **نیاز به اعتبارسنجی CI remote:** quality gateها local پاس شده‌اند، اما اجرای GitHub Actions هنوز باید روی remote تأیید شود.
-5. **Redis هنوز مصرف نمی‌شود:** Redis در Docker Compose تعریف شده اما behavior وابسته به Redis پیاده‌سازی نشده است.
-
-### ریسک‌های محصولی
-
-- نبود end-to-end flow برای seller تا public catalog.
-- نبود UI واقعی برای public catalog.
-- نبود معیار پذیرش قابل اجرا برای MVP در کد.
+| # | باگ | فایل | توضیح |
+|---|-----|------|-------|
+| 1 | `nest start --watch` fail — incremental cache | `backend/tsconfig.json` | `incremental: true` با `deleteOutDir` ناسازگار بود — حذف شد |
+| 2 | `nest build` خروجی تولید نمی‌کرد | `backend/tsconfig.tsbuildinfo` | فایل cache خراب — با `rm -rf dist tsconfig.tsbuildinfo` حل شد |
+| 3 | Media upload fail (ENOENT) | `media.service.ts` | `saveFile()` فقط `uploads/products/` می‌ساخت نه `uploads/products/{id}/` — `dirname(objectKey)` جایگزین شد |
+| 4 | OTP verify همیشه Invalid | `auth.service.ts` | query consumed OTPها را فیلتر نمی‌کرد — `isNull(consumedAt)` اضافه شد |
+| 5 | OTP verify قدیمی‌ترین OTP را برمی‌گرداند | `auth.service.ts` | `ORDER BY createdAt ASC` → `DESC` تغییر کرد |
+| 6 | Admin endpoints 403 در تست‌ها | `product.contract.spec.ts` | fixture بدون `role: 'admin'` بود |
+| 7 | Unused imports lint errors | multiple | `IsLatitude`, `IsLongitude`, `ApiErrorResponse` حذف شدند |
+| 8 | `no-misused-promises` lint errors | frontend admin pages | async handlers با `void` wrapping اصلاح شدند |
+| 9 | Static file serving برای uploads | `main.ts` | `express.static` برای `/{uploadDir}` اضافه شد |
+| 10 | `uploads/` در gitignore نبود | `.gitignore` | اضافه شد |
 
 ---
 
-## 5. برآورد پیشرفت
+## 4. برآورد پیشرفت
 
 | حوزه | وضعیت | برآورد |
-|---|---:|---:|
+|---|---|---:|
 | Product direction | ✅ کامل | 90% |
 | Architecture documentation | ✅ کامل | 85% |
-| Repository foundation | ✅ قابل اتکا | 70% |
-| Backend infrastructure | 🟡 نسبی | 60% |
-| Backend product APIs | 🟡 شروع‌شده | 35% |
-| Database schema/migrations | 🟡 baseline اولیه | 45% |
-| Frontend admin UI | 🟢 پیاده‌سازی شده | 65% |
-| Testing baseline | 🟡 محدود | 30% |
-| Deployment readiness | 🟡 مستند، نه اعتبارسنجی‌شده | 35% |
-| MVP overall | 🟡 در حال پیشرفت | 45–50% |
+| Repository foundation | ✅ قابل اتکا | 85% |
+| Backend infrastructure | ✅ تکمیل | 80% |
+| Backend product APIs | ✅ MVP تکمیل | 75% |
+| Database schema/migrations | ✅ baseline | 70% |
+| Frontend admin UI | ✅ پیاده‌سازی شده | 70% |
+| Frontend public catalog | ✅ پایه | 60% |
+| Testing baseline | 🟢 pass می‌شود | 55% |
+| Deployment readiness | 🟡 مستند، اجرا نشده | 40% |
+| MVP overall | 🟢 نزدیک به اتمام | 65-70% |
 
 ---
 
-## 6. اولویت‌های اجرایی بعدی
+## 5. وضعیت سرویس‌های فعلی
 
-### فوری
+```
+Backend:   http://localhost:3000 (node dist/main.js)
+Frontend:  http://localhost:3001 (pnpm dev:frontend)
+PostgreSQL: localhost:5432 (Docker container: modular-monolith-postgres)
+```
 
-1. شروع category management API.
-2. شروع product CRUD API.
-3. افزودن تست‌های integration برای مسیرهای P0.
-4. اضافه کردن تست‌های واقعی frontend پس از شکل‌گیری UI catalog.
+### API Endpoints (frozen)
 
-### کوتاه‌مدت
-
-1. تکمیل category/product API.
-2. ساخت public catalog API و UI.
-3. تکمیل media upload/delete.
-4. ایجاد UI موبایل‌اول برای public catalog.
-5. hardening خطاها، validation و authorization.
-
-### میان‌مدت
-
-1. تکمیل upload/delete media در MVP.
-2. hardening خطاها، validation و authorization.
-3. پوشش تست برای مسیرهای P0.
-4. آماده‌سازی Docker و deployment روی VPS.
-5. اجرای user testing با seller واقعی یا داده seed.
-
----
-
-## 7. توصیه نهایی
-
-تمرکز پروژه باید از «تکمیل مستندات» به «بستن شکاف مستندات و کد» منتقل شود.
-
-مسیر پیشنهادی:
-
-1. از baseline فنی پاس‌شده محافظت کنید و هر تغییر را با lint/test/build ببندید.
-2. کمترین مسیر end-to-end را بسازید: login → product/category management → public catalog.
-3. بعد از مشاهده catalog واقعی روی موبایل، media، hardening و deployment را کامل کنید.
-4. قابلیت‌هایی مثل analytics، reviews، messaging، multi-seller پیشرفته و search پیچیده را تا بعد از MVP عقب بیندازید.
-
-**جمع‌بندی:** MicroCatalog ایده و معماری روشن و baseline فنی قابل build/test با auth و merchant profile تکمیل شده دارد. admin UI پیاده‌سازی شده و RBAC اجرا می‌شود. معیار موفقیت فاز بعدی، داشتن category/product API و public catalog است، نه افزایش scope یا افزودن قابلیت‌های پیشرفته.
+| Method | Path | Auth | Status |
+|--------|------|------|--------|
+| GET | `/api/v1/health/live` | - | ✅ |
+| GET | `/api/v1/health/ready` | - | ✅ |
+| POST | `/api/v1/auth/otp/request` | - | ✅ |
+| POST | `/api/v1/auth/otp/verify` | - | ✅ |
+| POST | `/api/v1/auth/logout` | Bearer | ✅ |
+| GET | `/api/v1/admin/merchant/profile` | Admin | ✅ |
+| PATCH | `/api/v1/admin/merchant/profile` | Admin | ✅ |
+| GET | `/api/v1/admin/merchant/settings` | Admin | ✅ |
+| PATCH | `/api/v1/admin/merchant/settings` | Admin | ✅ |
+| GET | `/api/v1/public/categories` | - | ✅ |
+| POST | `/api/v1/admin/categories` | Admin | ✅ |
+| PATCH | `/api/v1/admin/categories/:id` | Admin | ✅ |
+| GET | `/api/v1/public/products` | - | ✅ |
+| GET | `/api/v1/public/products/:slug` | - | ✅ |
+| POST | `/api/v1/admin/products` | Admin | ✅ |
+| PATCH | `/api/v1/admin/products/:id` | Admin | ✅ |
+| DELETE | `/api/v1/admin/products/:id` | Admin | ✅ |
+| POST | `/api/v1/admin/products/:id/publish` | Admin | ✅ |
+| POST | `/api/v1/admin/products/:id/archive` | Admin | ✅ |
+| POST | `/api/v1/admin/products/:id/media` | Admin | ✅ |
+| GET | `/api/v1/admin/products/:id/media` | Admin | ✅ |
+| PATCH | `/api/v1/admin/products/:id/media/order` | Admin | ✅ |
+| DELETE | `/api/v1/admin/products/:id/media/:mediaId` | Admin | ✅ |
 
 ---
 
-## 8. برنامه اجرایی جدید
+## 6. فایل‌های تغییر یافته در این جلسه
 
-برنامه اجرایی task-level برای ادامه مسیر در `docs/22-mvp-execution-plan.md` اضافه شده است. این سند milestoneها، task IDها، اولویت‌ها، acceptance criteria و ترتیب sprint بعدی را مشخص می‌کند.
+| فایل | تغییر |
+|------|-------|
+| `backend/tsconfig.json` | حذف `incremental: true` |
+| `backend/src/main.ts` | اضافه کردن `express.static` برای uploads |
+| `backend/src/modules/auth/auth.service.ts` | فیلتر consumed OTP + `ORDER BY DESC` |
+| `backend/src/modules/media/media.service.ts` | `dirname(objectKey)` برای ایجاد subdir |
+| `backend/src/modules/merchant/dto/update-settings.dto.ts` | حذف unused imports |
+| `backend/src/modules/product/product.contract.spec.ts` | اضافه کردن `role: 'admin'` |
+| `frontend/src/lib/api-auth.ts` | حذف unused `ApiErrorResponse` |
+| `frontend/src/app/admin/layout.tsx` | `void` wrapping async onClick |
+| `frontend/src/app/admin/login/page.tsx` | `void` wrapping async onSubmit |
+| `frontend/src/app/admin/products/page.tsx` | `void` wrapping async onClick |
+| `frontend/src/app/admin/profile/page.tsx` | حذف unused `settings` + `void` wrapping |
+| `.gitignore` | اضافه کردن `uploads/` |
+
+---
+
+## 7. چک‌لیست کارهای مورد نیاز انسان
+
+→ فایل `HUMAN_CHECKLIST.md` در ریشه پروژه

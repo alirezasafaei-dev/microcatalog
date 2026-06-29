@@ -69,7 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
         <div className="p-4 border-t border-gray-200">
           <button
-            onClick={handleLogout}
+            onClick={() => { void handleLogout(); }}
             className="w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-md text-right"
           >
             خروج

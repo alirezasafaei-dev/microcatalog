@@ -1,8 +1,10 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger, LogLevel } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import compression from 'compression';
+import { join } from 'path';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
 import { AppModule } from './app.module';
@@ -19,7 +21,7 @@ async function bootstrap(): Promise<void> {
     : ['error', 'warn', 'log', 'debug', 'verbose'];
   void _logLevels;
 
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: WinstonModule.createLogger({
       levels: winston.config.npm.levels,
       level: isProduction ? 'info' : 'debug',
@@ -75,6 +77,10 @@ async function bootstrap(): Promise<void> {
   });
 
   app.use(compression());
+
+  // ── Static File Serving (uploads) ────────────────────────
+  const uploadDir = process.env.UPLOAD_DIR || 'uploads';
+  app.useStaticAssets(join(process.cwd(), uploadDir), { prefix: `/${uploadDir}` });
 
   // ── Correlation ID Middleware ─────────────────────────────
   const correlationIdMiddleware = new CorrelationIdMiddleware();

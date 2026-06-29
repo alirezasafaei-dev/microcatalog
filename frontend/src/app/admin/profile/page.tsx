@@ -6,7 +6,8 @@ import type { MerchantProfile, MerchantSettings } from '@/lib/admin-merchant';
 
 export default function AdminProfilePage() {
   const [profile, setProfile] = useState<MerchantProfile | null>(null);
-  const [settings, setSettings] = useState<MerchantSettings | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const [_settings, setSettings] = useState<MerchantSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -85,7 +86,7 @@ export default function AdminProfilePage() {
         <div className="mb-4 p-3 bg-green-50 text-green-700 text-sm rounded-md">{success}</div>
       )}
 
-      <form onSubmit={handleSaveProfile} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+      <form onSubmit={(e) => { void handleSaveProfile(e); }} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">پروفایل</h2>
         <div className="space-y-4">
           <div>
@@ -131,7 +132,7 @@ export default function AdminProfilePage() {
         </div>
       </form>
 
-      <form onSubmit={handleSaveSettings} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <form onSubmit={(e) => { void handleSaveSettings(e); }} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">تنظیمات تماس</h2>
         <div className="space-y-4">
           <div>

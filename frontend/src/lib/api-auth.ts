@@ -1,6 +1,6 @@
 import { ApiError } from './api';
 import { getToken } from './auth';
-import type { ApiResult, ApiErrorResponse } from './types';
+import type { ApiResult } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 

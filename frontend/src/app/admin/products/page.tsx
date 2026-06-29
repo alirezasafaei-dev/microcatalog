@@ -98,7 +98,7 @@ export default function AdminProductsPage() {
                     <div className="flex gap-2">
                       {product.status === 'draft' && (
                         <button
-                          onClick={() => handlePublish(product.id)}
+                          onClick={() => { void handlePublish(product.id); }}
                           className="text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700"
                         >
                           انتشار
@@ -106,7 +106,7 @@ export default function AdminProductsPage() {
                       )}
                       {product.status === 'published' && (
                         <button
-                          onClick={() => handleArchive(product.id)}
+                          onClick={() => { void handleArchive(product.id); }}
                           className="text-xs px-2 py-1 bg-gray-500 text-white rounded hover:bg-gray-600"
                         >
                           بایگانی

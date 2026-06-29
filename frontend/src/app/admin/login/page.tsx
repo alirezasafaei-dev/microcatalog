@@ -52,7 +52,7 @@ export default function AdminLoginPage() {
         )}
 
         {step === 'phone' ? (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
+          <form onSubmit={(e) => { void handleRequestOtp(e); }} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">شماره موبایل</label>
               <input
@@ -74,7 +74,7 @@ export default function AdminLoginPage() {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
+          <form onSubmit={(e) => { void handleVerifyOtp(e); }} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">کد تایید</label>
               <input
