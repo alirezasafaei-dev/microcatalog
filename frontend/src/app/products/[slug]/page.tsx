@@ -8,7 +8,6 @@ interface ProductMeta {
   title?: string;
   summary?: string;
   description?: string;
-  media?: { url: string }[];
 }
 
 async function getProductMeta(slug: string): Promise<ProductMeta | null> {
@@ -42,7 +41,6 @@ export async function generateMetadata({
     openGraph: {
       title: product.title,
       description: product.summary || undefined,
-      images: product.media?.[0]?.url ? [{ url: product.media[0].url }] : [],
     },
   };
 }

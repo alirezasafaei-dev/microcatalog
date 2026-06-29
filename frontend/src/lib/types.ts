@@ -1,4 +1,4 @@
-// API Response Types based on docs/15-api-contract.md
+// API Response Types based on backend DTOs
 
 export interface ApiResponse<T> {
   success: true;
@@ -28,7 +28,7 @@ export interface ApiMeta {
   totalPages: number;
 }
 
-// Product Types
+// Product Types - aligned with backend ProductResponseDto / ProductListResponseDto
 export interface Product {
   id: string;
   slug: string;
@@ -38,48 +38,23 @@ export interface Product {
   status: 'draft' | 'published' | 'archived';
   priceAmount: number;
   priceCurrency: string;
-  availabilityStatus: 'in_stock' | 'out_of_stock' | 'preorder';
-  thumbnail?: {
-    url: string;
-    alt: string;
-  };
+  categoryId?: string;
   category?: {
     id: string;
     name: string;
     slug?: string;
   };
-  media?: ProductMedia[];
-  attributes?: ProductAttribute[];
-  seo?: {
-    metaTitle?: string;
-    metaDescription?: string;
-  };
   createdAt: string;
-  updatedAt?: string;
+  updatedAt: string;
   publishedAt?: string;
+  archivedAt?: string;
 }
 
-export interface ProductMedia {
-  id: string;
-  type: 'image';
-  url: string;
-  alt?: string;
-  sortOrder?: number;
-  status?: 'pending' | 'ready' | 'failed' | 'deleted';
-}
-
-export interface ProductAttribute {
-  key: string;
-  label: string;
-  value: string;
-}
-
-// Category Types
+// Category Types - aligned with backend CategoryResponseDto
 export interface Category {
   id: string;
   name: string;
   slug: string;
-  parentId?: string | null;
   sortOrder?: number;
   isActive?: boolean;
   createdAt?: string;

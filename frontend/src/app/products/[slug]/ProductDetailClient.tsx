@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { getProductBySlug } from '@/lib/products';
 import type { Product } from '@/lib/types';
-import ImageGallery from '@/components/ImageGallery';
 
 export default function ProductDetailClient() {
   const params = useParams();
@@ -91,25 +90,21 @@ export default function ProductDetailClient() {
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 p-6">
             <div>
-              {product.media && product.media.length > 0 ? (
-                <ImageGallery media={product.media} title={product.title} />
-              ) : (
-                <div className="aspect-square bg-gray-100 rounded-lg flex items-center justify-center">
-                  <svg
-                    className="w-24 h-24 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                </div>
-              )}
+              <div className="aspect-square bg-gray-100 rounded-lg flex items-center justify-center">
+                <svg
+                  className="w-24 h-24 text-gray-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.5}
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
+                </svg>
+              </div>
             </div>
 
             <div>
@@ -131,20 +126,6 @@ export default function ProductDetailClient() {
                 <div className="mb-6">
                   <h2 className="text-lg font-medium text-gray-900 mb-2">توضیحات</h2>
                   <div className="prose prose-sm text-gray-600">{product.description}</div>
-                </div>
-              )}
-
-              {product.attributes && product.attributes.length > 0 && (
-                <div className="mb-6">
-                  <h2 className="text-lg font-medium text-gray-900 mb-2">ویژگی‌ها</h2>
-                  <dl className="grid grid-cols-1 gap-2">
-                    {product.attributes.map((attr) => (
-                      <div key={attr.key} className="flex">
-                        <dt className="w-1/3 text-gray-500">{attr.label}:</dt>
-                        <dd className="w-2/3 text-gray-900">{attr.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
                 </div>
               )}
 
