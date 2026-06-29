@@ -1,0 +1,70 @@
+import { fetchAuthApi } from './api-auth';
+import type { Product, ApiMeta } from './types';
+
+export interface AdminProductListResponse {
+  items: Product[];
+  meta: ApiMeta;
+}
+
+export interface CreateProductData {
+  title: string;
+  slug: string;
+  summary?: string;
+  description?: string;
+  categoryId?: string;
+  priceAmount: number;
+  priceCurrency: string;
+  availabilityStatus?: string;
+}
+
+export interface UpdateProductData {
+  title?: string;
+  slug?: string;
+  summary?: string;
+  description?: string;
+  categoryId?: string;
+  priceAmount?: number;
+  priceCurrency?: string;
+  availabilityStatus?: string;
+}
+
+export async function getAdminProducts(params?: {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: string;
+}): Promise<AdminProductListResponse> {
+  const queryParams = new URLSearchParams();
+  if (params?.page) queryParams.append('page', params.page.toString());
+  if (params?.limit) queryParams.append('limit', params.limit.toString());
+  if (params?.q) queryParams.append('q', params.q);
+  if (params?.status) queryParams.append('status', params.status);
+  const qs = queryParams.toString();
+  return fetchAuthApi<AdminProductListResponse>(`/admin/products${qs ? `?${qs}` : ''}`);
+}
+
+export async function createProduct(data: CreateProductData): Promise<Product> {
+  return fetchAuthApi<Product>('/admin/products', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateProduct(id: string, data: UpdateProductData): Promise<Product> {
+  return fetchAuthApi<Product>(`/admin/products/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function publishProduct(id: string): Promise<Product> {
+  return fetchAuthApi<Product>(`/admin/products/${id}/publish`, {
+    method: 'POST',
+  });
+}
+
+export async function archiveProduct(id: string): Promise<Product> {
+  return fetchAuthApi<Product>(`/admin/products/${id}/archive`, {
+    method: 'POST',
+  });
+}
