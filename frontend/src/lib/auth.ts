@@ -87,3 +87,10 @@ export async function logout(): Promise<void> {
 export function isAuthenticated(): boolean {
   return getToken() !== null;
 }
+
+export function removeToken(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_EXPIRY_KEY);
+  deleteCookie(COOKIE_NAME);
+}
