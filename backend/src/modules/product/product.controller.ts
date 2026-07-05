@@ -14,6 +14,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { ProductService } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { BulkActionDto, BulkActionResultDto } from './dto/bulk-action.dto';
 import { ProductListQueryDto, PublicProductListQueryDto } from './dto/product-list-query.dto';
 import {
   ProductResponseDto,
@@ -97,6 +98,15 @@ export class AdminProductController {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const merchantId = (req as any).merchantId;
     await this.productService.deleteProduct(merchantId, id);
+  }
+
+  @Post('bulk')
+  @ApiOperation({ summary: 'Bulk action on products (publish/archive/delete)' })
+  @ApiResponse({ type: BulkActionResultDto })
+  async bulkAction(@Body() dto: BulkActionDto, @Req() req: Request): Promise<BulkActionResultDto> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    return this.productService.bulkAction(merchantId, dto);
   }
 }
 

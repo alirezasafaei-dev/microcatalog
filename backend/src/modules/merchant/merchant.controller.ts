@@ -64,6 +64,15 @@ export class MerchantController {
     const result = await this.merchantService.updateSettings(merchantId, dto);
     return new BaseResponseDto(result);
   }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Get merchant dashboard stats' })
+  async getStats(@Req() req: Request): Promise<BaseResponseDto<any>> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    const stats = await this.merchantService.getStats(merchantId);
+    return new BaseResponseDto(stats);
+  }
 }
 
 @ApiTags('Public Merchant')

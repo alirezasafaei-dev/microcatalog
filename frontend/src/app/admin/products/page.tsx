@@ -7,6 +7,7 @@ import {
   publishProduct,
   archiveProduct,
   deleteProduct,
+  bulkAction,
 } from '@/lib/admin-products';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { showToast } from '@/components/Toast';
@@ -33,6 +34,8 @@ export default function AdminProductsPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -87,6 +90,49 @@ export default function AdminProductsPage() {
       void loadProducts();
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'خطا در حذف');
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === products.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(products.map((p: { id: string }) => p.id)));
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleBulkAction = async (action: 'publish' | 'archive' | 'delete') => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+
+    const labels = { publish: 'انتشار', archive: 'بایگانی', delete: 'حذف' };
+    if (!window.confirm(`آیا از ${labels[action]} ${ids.length} محصول اطمینان دارید؟`)) return;
+
+    setBulkLoading(true);
+    try {
+      const result = await bulkAction(ids, action);
+      setSelectedIds(new Set());
+      showToast('success', `${result.affected} محصول ${labels[action]} شد`);
+      if (result.failed > 0) {
+        showToast('error', `${result.failed} محصول خطا داشت`);
+      }
+      void loadProducts();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'خطا');
+    } finally {
+      setBulkLoading(false);
     }
   };
 
@@ -181,10 +227,54 @@ export default function AdminProductsPage() {
         </div>
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+          {/* Bulk Action Bar */}
+          {selectedIds.size > 0 && (
+            <div className="px-4 py-3 bg-blue-50 border-b border-blue-200 flex items-center gap-3">
+              <span className="text-sm text-blue-700">{selectedIds.size} محصول انتخاب شده</span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => void handleBulkAction('publish')}
+                  disabled={bulkLoading}
+                  className="text-xs px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
+                >
+                  انتشار همه
+                </button>
+                <button
+                  onClick={() => void handleBulkAction('archive')}
+                  disabled={bulkLoading}
+                  className="text-xs px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 disabled:opacity-50"
+                >
+                  بایگانی همه
+                </button>
+                <button
+                  onClick={() => void handleBulkAction('delete')}
+                  disabled={bulkLoading}
+                  className="text-xs px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50"
+                >
+                  حذف همه
+                </button>
+              </div>
+              <button
+                onClick={() => setSelectedIds(new Set())}
+                className="text-xs text-blue-600 hover:text-blue-800 mr-auto"
+              >
+                لغو انتخاب
+              </button>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
+                  <th className="px-4 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.size === products.length && products.length > 0}
+                      onChange={toggleSelectAll}
+                      className="rounded border-gray-300"
+                    />
+                  </th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">عنوان</th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">دسته‌بندی</th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">قیمت</th>
@@ -198,6 +288,14 @@ export default function AdminProductsPage() {
               <tbody className="divide-y divide-gray-100">
                 {products.map((product) => (
                   <tr key={product.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(product.id)}
+                        onChange={() => toggleSelect(product.id)}
+                        className="rounded border-gray-300"
+                      />
+                    </td>
                     <td className="px-4 py-3 text-gray-900 font-medium">{product.title}</td>
                     <td className="px-4 py-3 text-gray-600">{product.category?.name ?? '-'}</td>
                     <td className="px-4 py-3 text-gray-900">

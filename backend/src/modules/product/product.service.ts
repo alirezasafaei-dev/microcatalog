@@ -551,6 +551,48 @@ export class ProductService {
     });
   }
 
+  async bulkAction(
+    merchantId: string,
+    dto: { ids: string[]; action: 'publish' | 'archive' | 'delete' },
+  ): Promise<{
+    affected: number;
+    failed: number;
+    action: string;
+    errors?: Array<{ id: string; message: string }>;
+  }> {
+    let affected = 0;
+    let failed = 0;
+    const errors: Array<{ id: string; message: string }> = [];
+
+    for (const id of dto.ids) {
+      try {
+        if (dto.action === 'delete') {
+          await this.deleteProduct(merchantId, id);
+        } else if (dto.action === 'publish') {
+          await this.publish(merchantId, id);
+        } else if (dto.action === 'archive') {
+          await this.archive(merchantId, id);
+        }
+        affected++;
+      } catch (err) {
+        failed++;
+        errors.push({
+          id,
+          message: err instanceof Error ? err.message : 'Unknown error',
+        });
+      }
+    }
+
+    this.logger.log(`Bulk ${dto.action}: ${affected} affected, ${failed} failed`);
+
+    return {
+      affected,
+      failed,
+      action: dto.action,
+      ...(errors.length > 0 ? { errors } : {}),
+    };
+  }
+
   async findPublic(
     query: PublicProductListQueryDto,
   ): Promise<{ items: ProductListResponseDto[]; meta: PaginationMetaDto }> {

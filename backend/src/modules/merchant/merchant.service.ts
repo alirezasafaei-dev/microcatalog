@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, count } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
-import { merchants, merchantSettings } from '../../shared/database/schema';
+import { merchants, merchantSettings, products, categories } from '../../shared/database/schema';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 import {
@@ -246,5 +246,55 @@ export class MerchantService {
     });
 
     return { updatedAt: new Date().toISOString() };
+  }
+
+  async getStats(merchantId: string): Promise<{
+    totalProducts: number;
+    publishedProducts: number;
+    draftProducts: number;
+    archivedProducts: number;
+    totalCategories: number;
+    totalViews: number;
+  }> {
+    const db = this.databaseService.getDb();
+
+    const [totalProducts] = await db
+      .select({ total: count() })
+      .from(products)
+      .where(eq(products.merchantId, merchantId));
+
+    const [publishedProducts] = await db
+      .select({ total: count() })
+      .from(products)
+      .where(and(eq(products.merchantId, merchantId), eq(products.status, 'published')));
+
+    const [draftProducts] = await db
+      .select({ total: count() })
+      .from(products)
+      .where(and(eq(products.merchantId, merchantId), eq(products.status, 'draft')));
+
+    const [archivedProducts] = await db
+      .select({ total: count() })
+      .from(products)
+      .where(and(eq(products.merchantId, merchantId), eq(products.status, 'archived')));
+
+    const [totalCategories] = await db
+      .select({ total: count() })
+      .from(categories)
+      .where(eq(categories.merchantId, merchantId));
+
+    const [totalViews] = await db
+      .select({ total: sql<number>`coalesce(sum(${products.viewCount}), 0)` })
+      .from(products)
+      .where(eq(products.merchantId, merchantId));
+
+    return {
+      totalProducts: totalProducts.total,
+      publishedProducts: publishedProducts.total,
+      draftProducts: draftProducts.total,
+      archivedProducts: archivedProducts.total,
+      totalCategories: totalCategories.total,
+      totalViews: totalViews.total,
+    };
   }
 }

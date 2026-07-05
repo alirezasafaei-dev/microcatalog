@@ -78,3 +78,20 @@ export async function deleteProduct(id: string): Promise<void> {
     method: 'DELETE',
   });
 }
+
+export interface BulkActionResult {
+  affected: number;
+  failed: number;
+  action: string;
+  errors?: Array<{ id: string; message: string }>;
+}
+
+export async function bulkAction(
+  ids: string[],
+  action: 'publish' | 'archive' | 'delete',
+): Promise<BulkActionResult> {
+  return fetchAuthApi<BulkActionResult>('/admin/products/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ ids, action }),
+  });
+}
