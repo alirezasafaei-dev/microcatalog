@@ -91,8 +91,13 @@ export class MediaController {
   @Get()
   @ApiOperation({ summary: 'Get product media' })
   @ApiParam({ name: 'id', description: 'Product ID' })
-  async getProductMedia(@Param('id') productId: string): Promise<BaseResponseDto<any[]>> {
-    const result = await this.mediaService.getProductMedia(productId);
+  async getProductMedia(
+    @Param('id') productId: string,
+    @Req() req: Request,
+  ): Promise<BaseResponseDto<any[]>> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    const result = await this.mediaService.getProductMedia(productId, merchantId);
     return new BaseResponseDto(result);
   }
 
@@ -102,8 +107,11 @@ export class MediaController {
   async reorderProductMedia(
     @Param('id') productId: string,
     @Body() reorderDto: MediaReorderDto,
+    @Req() req: Request,
   ): Promise<BaseResponseDto<MediaReorderResponseDto>> {
-    const result = await this.mediaService.reorderProductMedia(productId, reorderDto);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    const result = await this.mediaService.reorderProductMedia(productId, reorderDto, merchantId);
     return new BaseResponseDto(result);
   }
 
@@ -114,8 +122,11 @@ export class MediaController {
   async deleteProductMedia(
     @Param('id') productId: string,
     @Param('mediaId') mediaId: string,
+    @Req() req: Request,
   ): Promise<BaseResponseDto<MediaDeleteResponseDto>> {
-    const result = await this.mediaService.deleteProductMedia(productId, mediaId);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    const result = await this.mediaService.deleteProductMedia(productId, mediaId, merchantId);
     return new BaseResponseDto(result);
   }
 }

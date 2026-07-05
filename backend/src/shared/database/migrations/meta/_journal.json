@@ -8,6 +8,20 @@
       "when": 1782343446405,
       "tag": "0000_wakeful_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1783120000000,
+      "tag": "0001_add_view_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783120001000,
+      "tag": "0002_add_missing_columns_and_constraints",
+      "breakpoints": true
     }
   ]
 }

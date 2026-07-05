@@ -2,6 +2,7 @@ import { fetchApi } from './api';
 
 const TOKEN_KEY = 'microcatalog_token';
 const TOKEN_EXPIRY_KEY = 'microcatalog_token_expiry';
+const COOKIE_NAME = 'mc_session';
 
 interface SessionResponse {
   token: string;
@@ -15,6 +16,17 @@ interface SessionResponse {
     status: string;
     createdAt: string;
   };
+}
+
+function setCookie(name: string, value: string, expiresAt: string): void {
+  if (typeof document === 'undefined') return;
+  const expires = new Date(expiresAt).toUTCString();
+  document.cookie = `${name}=${value}; path=/; expires=${expires}; SameSite=Lax; Secure`;
+}
+
+function deleteCookie(name: string): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure`;
 }
 
 export async function requestOtp(phone: string): Promise<{ success: boolean; message: string }> {
@@ -32,6 +44,7 @@ export async function verifyOtp(phone: string, otp: string): Promise<SessionResp
   if (result.token) {
     localStorage.setItem(TOKEN_KEY, result.token);
     localStorage.setItem(TOKEN_EXPIRY_KEY, result.expiresAt);
+    setCookie(COOKIE_NAME, result.token, result.expiresAt);
   }
   return result;
 }
@@ -47,6 +60,7 @@ export function getToken(): string | null {
   if (expiry && new Date(expiry) < new Date()) {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(TOKEN_EXPIRY_KEY);
+    deleteCookie(COOKIE_NAME);
     return null;
   }
 
@@ -67,6 +81,7 @@ export async function logout(): Promise<void> {
   }
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TOKEN_EXPIRY_KEY);
+  deleteCookie(COOKIE_NAME);
 }
 
 export function isAuthenticated(): boolean {

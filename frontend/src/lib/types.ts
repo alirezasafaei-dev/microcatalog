@@ -44,6 +44,14 @@ export interface Product {
     name: string;
     slug?: string;
   };
+  media?: Array<{
+    id: string;
+    type: string;
+    url: string;
+    alt?: string;
+    sortOrder?: number;
+  }>;
+  mediaCount?: number;
   viewCount?: number;
   createdAt: string;
   updatedAt: string;

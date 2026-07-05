@@ -11,11 +11,15 @@ export function middleware(request: NextRequest) {
   response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  // Admin route protection - basic check (real auth happens on backend)
+  // Admin route protection - check for session cookie
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
-    // We can't check localStorage from middleware (server-side),
-    // but we can add a cookie-based check or just let the client handle it.
-    // The admin layout already redirects to /admin/login if not authenticated.
+    const sessionCookie = request.cookies.get('mc_session');
+    if (!sessionCookie) {
+      // No session cookie - redirect to login
+      const loginUrl = new URL('/admin/login', request.url);
+      loginUrl.searchParams.set('redirect', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
   }
 
   // API routes - add CORS headers for same-origin

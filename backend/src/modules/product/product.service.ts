@@ -5,7 +5,8 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
-import { eq, and, desc, asc, sql, count, like, or } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import { eq, and, desc, asc, sql, count, like, or, inArray } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
   products,
@@ -31,11 +32,18 @@ import { AuditService, AuditEventType, EntityType } from '../../shared/services/
 @Injectable()
 export class ProductService {
   private readonly logger = new Logger(ProductService.name);
+  private readonly baseUrl: string;
 
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly auditService: AuditService,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    const baseDomain = this.configService.get<string>('BASE_DOMAIN');
+    this.baseUrl =
+      this.configService.get<string>('BASE_URL') ||
+      (baseDomain ? `https://${baseDomain}` : 'http://localhost:3000');
+  }
 
   async create(
     merchantId: string,
@@ -589,7 +597,47 @@ export class ProductService {
       .limit(limit)
       .offset(offset);
 
-    const items = productList.map((product) => this.mapToProductListResponse(product));
+    // Fetch media for all products in a single query
+    const productIds = productList.map((p) => p.id);
+    const mediaItems = productIds.length
+      ? await db
+          .select({
+            productId: productMedia.productId,
+            id: mediaObjects.id,
+            objectKey: mediaObjects.objectKey,
+            status: mediaObjects.status,
+            sortOrder: productMedia.sortOrder,
+          })
+          .from(productMedia)
+          .innerJoin(mediaObjects, eq(productMedia.mediaId, mediaObjects.id))
+          .where(
+            and(inArray(productMedia.productId, productIds), eq(mediaObjects.status, 'uploaded')),
+          )
+          .orderBy(productMedia.sortOrder)
+      : [];
+
+    // Group media by product ID
+    const mediaByProduct = new Map<string, typeof mediaItems>();
+    for (const item of mediaItems) {
+      const existing = mediaByProduct.get(item.productId) || [];
+      existing.push(item);
+      mediaByProduct.set(item.productId, existing);
+    }
+
+    const items = productList.map((product) => {
+      const response = this.mapToProductListResponse(product);
+      const media = mediaByProduct.get(product.id);
+      if (media && media.length > 0) {
+        response.media = media.map((m) => ({
+          id: m.id,
+          type: 'image',
+          url: `${this.baseUrl}/uploads/${m.objectKey}`,
+          sortOrder: m.sortOrder,
+        }));
+        response.mediaCount = media.length;
+      }
+      return response;
+    });
 
     const totalPages = Math.ceil(total / limit);
 

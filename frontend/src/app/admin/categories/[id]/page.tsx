@@ -10,7 +10,7 @@ export default function AdminCategoryFormPage() {
   const router = useRouter();
   const params = useParams();
   const categoryId = params?.id as string | undefined;
-  const isEdit = !!categoryId;
+  const isEdit = !!categoryId && categoryId !== 'new';
 
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);

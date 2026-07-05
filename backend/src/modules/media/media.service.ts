@@ -1,5 +1,11 @@
 // path: backend/src/modules/media/media.service.ts
-import { Injectable, Logger, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../shared/database/database.service';
 import { eq, and, desc } from 'drizzle-orm';
@@ -11,9 +17,6 @@ import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { MediaUploadDto } from './dto/media-upload.dto';
 import { MediaReorderDto } from './dto/media-reorder.dto';
 import { AuditService, AuditEventType, EntityType } from '../../shared/services/audit.service';
-
-void AuditEventType;
-void EntityType;
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
@@ -31,7 +34,9 @@ export class MediaService implements OnModuleInit {
   ) {
     this.uploadDir = this.configService.get<string>('UPLOAD_DIR', 'uploads');
     const baseDomain = this.configService.get<string>('BASE_DOMAIN');
-    this.baseUrl = this.configService.get<string>('BASE_URL') || (baseDomain ? `https://${baseDomain}` : 'http://localhost:3000');
+    this.baseUrl =
+      this.configService.get<string>('BASE_URL') ||
+      (baseDomain ? `https://${baseDomain}` : 'http://localhost:3000');
   }
 
   async onModuleInit(): Promise<void> {
@@ -113,12 +118,12 @@ export class MediaService implements OnModuleInit {
   ): Promise<any> {
     this.validateFile(file);
 
-    // Verify product exists
+    // Verify product exists and belongs to this merchant
     const product = await this.databaseService
       .getDb()
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.id, productId))
+      .where(and(eq(products.id, productId), eq(products.merchantId, merchantId)))
       .limit(1);
 
     if (!product.length) {
@@ -165,6 +170,16 @@ export class MediaService implements OnModuleInit {
         sortOrder: nextSortOrder,
       });
 
+      // Audit event
+      await this.auditService.logEvent({
+        actorId: merchantId,
+        actorType: 'merchant',
+        eventType: AuditEventType.MEDIA_UPLOADED,
+        entityType: EntityType.MEDIA,
+        entityId: mediaObjectId,
+        payload: { productId, mimeType: file.mimetype, sizeBytes: file.size },
+      });
+
       return {
         id: mediaObjectId,
         productId,
@@ -184,13 +199,17 @@ export class MediaService implements OnModuleInit {
     }
   }
 
-  async reorderProductMedia(productId: string, reorderDto: MediaReorderDto): Promise<any> {
-    // Verify product exists
+  async reorderProductMedia(
+    productId: string,
+    reorderDto: MediaReorderDto,
+    merchantId: string,
+  ): Promise<any> {
+    // Verify product exists and belongs to this merchant
     const product = await this.databaseService
       .getDb()
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.id, productId))
+      .where(and(eq(products.id, productId), eq(products.merchantId, merchantId)))
       .limit(1);
 
     if (!product.length) {
@@ -209,16 +228,26 @@ export class MediaService implements OnModuleInit {
         .where(and(eq(productMedia.productId, productId), eq(productMedia.mediaId, item.id)));
     }
 
+    // Audit event
+    await this.auditService.logEvent({
+      actorId: merchantId,
+      actorType: 'merchant',
+      eventType: AuditEventType.MEDIA_REORDERED,
+      entityType: EntityType.MEDIA,
+      entityId: productId,
+      payload: { productId, mediaCount: reorderDto.items.length },
+    });
+
     return { updated: true };
   }
 
-  async deleteProductMedia(productId: string, mediaId: string): Promise<any> {
-    // Verify product exists
+  async deleteProductMedia(productId: string, mediaId: string, merchantId: string): Promise<any> {
+    // Verify product exists and belongs to this merchant
     const product = await this.databaseService
       .getDb()
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.id, productId))
+      .where(and(eq(products.id, productId), eq(products.merchantId, merchantId)))
       .limit(1);
 
     if (!product.length) {
@@ -263,10 +292,27 @@ export class MediaService implements OnModuleInit {
     // Delete physical file
     await this.deleteFile(mediaRelation[0].objectKey);
 
+    // Audit event
+    await this.auditService.logEvent({
+      actorId: merchantId,
+      actorType: 'merchant',
+      eventType: AuditEventType.MEDIA_DELETED,
+      entityType: EntityType.MEDIA,
+      entityId: mediaId,
+      payload: { productId, objectKey: mediaRelation[0].objectKey },
+    });
+
     return { deleted: true };
   }
 
-  async getProductMedia(productId: string): Promise<any[]> {
+  async getProductMedia(productId: string, merchantId?: string): Promise<any[]> {
+    const conditions = [eq(productMedia.productId, productId), eq(mediaObjects.status, 'uploaded')];
+
+    // If merchantId provided, verify product ownership
+    if (merchantId) {
+      conditions.push(eq(products.merchantId, merchantId));
+    }
+
     const media = await this.databaseService
       .getDb()
       .select({
@@ -280,7 +326,8 @@ export class MediaService implements OnModuleInit {
       })
       .from(productMedia)
       .innerJoin(mediaObjects, eq(productMedia.mediaId, mediaObjects.id))
-      .where(and(eq(productMedia.productId, productId), eq(mediaObjects.status, 'uploaded')))
+      .innerJoin(products, eq(productMedia.productId, products.id))
+      .where(and(...conditions))
       .orderBy(productMedia.sortOrder);
 
     return media.map((item) => ({

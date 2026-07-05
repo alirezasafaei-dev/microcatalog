@@ -13,7 +13,7 @@ export default function AdminProductFormPage() {
   const router = useRouter();
   const params = useParams();
   const productId = params?.id as string | undefined;
-  const isEdit = !!productId;
+  const isEdit = !!productId && productId !== 'new';
 
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);

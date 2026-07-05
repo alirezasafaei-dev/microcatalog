@@ -137,6 +137,9 @@ export class ProductListResponseDto {
   @ApiProperty({ required: false })
   category?: ProductCategoryResponseDto;
 
+  @ApiProperty({ type: [ProductMediaResponseDto], required: false })
+  media?: ProductMediaResponseDto[];
+
   @ApiProperty({ required: false })
   mediaCount?: number;
 

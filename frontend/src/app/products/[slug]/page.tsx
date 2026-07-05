@@ -10,7 +10,7 @@ interface ProductMeta {
   priceAmount?: number;
   priceCurrency?: string;
   category?: { name: string };
-  media?: Array<{ objectKey: string }>;
+  media?: Array<{ url: string }>;
 }
 
 async function getProductMeta(slug: string): Promise<ProductMeta | null> {
@@ -39,9 +39,7 @@ export async function generateMetadata({
   }
 
   const description = product.summary || product.description || `مشاهده محصول ${product.title}`;
-  const imageUrl = product.media?.[0]?.objectKey
-    ? `/uploads/${product.media[0].objectKey}`
-    : undefined;
+  const imageUrl = product.media?.[0]?.url || undefined;
 
   return {
     title: product.title,

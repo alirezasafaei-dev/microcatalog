@@ -1,0 +1,239 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { createProduct } from '@/lib/admin-products';
+import { getAdminCategories } from '@/lib/admin-categories';
+import { showToast } from '@/components/Toast';
+import type { Category } from '@/lib/types';
+
+export default function AdminProductCreatePage() {
+  const router = useRouter();
+
+  const [saving, setSaving] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const [form, setForm] = useState({
+    title: '',
+    slug: '',
+    summary: '',
+    description: '',
+    categoryId: '',
+    priceAmount: '',
+    priceCurrency: 'IRR',
+  });
+
+  useEffect(() => {
+    void getAdminCategories({ limit: 100 })
+      .then((result) => setCategories(result.items || []))
+      .catch(() => {});
+  }, []);
+
+  const generateSlug = (title: string) => {
+    return title
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .trim();
+  };
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+  ) => {
+    const { name, value } = e.target;
+    setForm((prev) => {
+      const updated = { ...prev, [name]: value };
+      if (name === 'title') {
+        updated.slug = generateSlug(value);
+      }
+      return updated;
+    });
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+  };
+
+  const validate = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!form.title.trim()) newErrors.title = 'عنوان الزامی است';
+    else if (form.title.length < 2) newErrors.title = 'عنوان باید حداقل ۲ کاراکتر باشد';
+
+    if (!form.slug.trim()) newErrors.slug = 'اسلاگ الزامی است';
+    else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug))
+      newErrors.slug = 'اسلاگ فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد';
+
+    if (!form.priceAmount || Number(form.priceAmount) < 0)
+      newErrors.priceAmount = 'قیمت معتبر وارد کنید';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    setSaving(true);
+    try {
+      const product = await createProduct({
+        title: form.title.trim(),
+        slug: form.slug.trim(),
+        summary: form.summary.trim() || undefined,
+        description: form.description.trim() || undefined,
+        categoryId: form.categoryId || undefined,
+        priceAmount: Number(form.priceAmount),
+        priceCurrency: form.priceCurrency,
+      });
+      showToast('success', 'محصول با موفقیت ایجاد شد');
+      router.push(`/admin/products/${product.id}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطا در ذخیره‌سازی';
+      showToast('error', msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto" dir="rtl">
+      <div className="mb-6">
+        <Link href="/admin/products" className="text-sm text-blue-600 hover:text-blue-800">
+          ← بازگشت به لیست محصولات
+        </Link>
+        <h1 className="text-2xl font-bold text-gray-900 mt-2">محصول جدید</h1>
+      </div>
+
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+        {/* Title */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">عنوان *</label>
+          <input
+            type="text"
+            name="title"
+            value={form.title}
+            onChange={handleChange}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              errors.title ? 'border-red-500' : 'border-gray-300'
+            }`}
+            placeholder="مثلاً: کتاب طراحی وب"
+          />
+          {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title}</p>}
+        </div>
+
+        {/* Slug */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">اسلاگ (URL) *</label>
+          <input
+            type="text"
+            name="slug"
+            value={form.slug}
+            onChange={handleChange}
+            dir="ltr"
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              errors.slug ? 'border-red-500' : 'border-gray-300'
+            }`}
+            placeholder="web-design-book"
+          />
+          {errors.slug && <p className="text-red-500 text-xs mt-1">{errors.slug}</p>}
+        </div>
+
+        {/* Category */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">دسته‌بندی</label>
+          <select
+            name="categoryId"
+            value={form.categoryId}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">بدون دسته‌بندی</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Price */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">قیمت (تومان) *</label>
+            <input
+              type="number"
+              name="priceAmount"
+              value={form.priceAmount}
+              onChange={handleChange}
+              min="0"
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                errors.priceAmount ? 'border-red-500' : 'border-gray-300'
+              }`}
+              placeholder="0"
+            />
+            {errors.priceAmount && (
+              <p className="text-red-500 text-xs mt-1">{errors.priceAmount}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">واحد پول</label>
+            <input
+              type="text"
+              name="priceCurrency"
+              value={form.priceCurrency}
+              onChange={handleChange}
+              disabled
+              className="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-md text-gray-500"
+            />
+          </div>
+        </div>
+
+        {/* Summary */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">خلاصه</label>
+          <textarea
+            name="summary"
+            value={form.summary}
+            onChange={handleChange}
+            rows={2}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="توضیح کوتاه درباره محصول"
+          />
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">توضیحات کامل</label>
+          <textarea
+            name="description"
+            value={form.description}
+            onChange={handleChange}
+            rows={5}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="توضیحات کامل محصول..."
+          />
+        </div>
+
+        {/* Submit */}
+        <div className="flex gap-3 pt-4 border-t">
+          <Link
+            href="/admin/products"
+            className="px-4 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50"
+          >
+            انصراف
+          </Link>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-6 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+          >
+            {saving ? 'در حال ذخیره...' : 'ایجاد محصول'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

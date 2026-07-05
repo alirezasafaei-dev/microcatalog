@@ -4,17 +4,12 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { getProductBySlug } from '@/lib/products';
-import { getMediaUrl } from '@/lib/admin-media';
 import type { Product } from '@/lib/types';
-
-interface ProductWithMedia extends Product {
-  media?: Array<{ objectKey: string }>;
-}
 
 export default function ProductDetailClient() {
   const params = useParams();
   const slug = typeof params.slug === 'string' ? params.slug : '';
-  const [product, setProduct] = useState<ProductWithMedia | null>(null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +18,7 @@ export default function ProductDetailClient() {
       try {
         setLoading(true);
         const productData = await getProductBySlug(slug);
-        setProduct(productData as ProductWithMedia);
+        setProduct(productData);
       } catch (err) {
         setError('محصول یافت نشد');
         console.error('Failed to load product:', err);
@@ -82,8 +77,7 @@ export default function ProductDetailClient() {
     );
   }
 
-  const productImages = product.media?.filter((m) => m.objectKey) || [];
-  const firstImage = productImages[0];
+  const firstImage = product.media?.[0];
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -104,7 +98,7 @@ export default function ProductDetailClient() {
               availability: 'https://schema.org/InStock',
             },
             ...(firstImage && {
-              image: getMediaUrl(firstImage.objectKey),
+              image: firstImage.url,
             }),
           }),
         }}
@@ -132,8 +126,8 @@ export default function ProductDetailClient() {
               {firstImage ? (
                 <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden">
                   <img
-                    src={getMediaUrl(firstImage.objectKey)}
-                    alt={product.title}
+                    src={firstImage.url}
+                    alt={firstImage.alt || product.title}
                     className="w-full h-full object-cover"
                     loading="lazy"
                   />
@@ -157,16 +151,16 @@ export default function ProductDetailClient() {
               )}
 
               {/* Thumbnail gallery */}
-              {productImages.length > 1 && (
+              {(product.media?.length || 0) > 1 && (
                 <div className="flex gap-2 mt-3 overflow-x-auto">
-                  {productImages.map((img, i) => (
+                  {product.media?.map((img, i) => (
                     <div
-                      key={i}
+                      key={img.id}
                       className="w-16 h-16 rounded-md overflow-hidden border border-gray-200 shrink-0"
                     >
                       <img
-                        src={getMediaUrl(img.objectKey)}
-                        alt={`تصویر ${i + 1}`}
+                        src={img.url}
+                        alt={img.alt || `تصویر ${i + 1}`}
                         className="w-full h-full object-cover"
                         loading="lazy"
                       />

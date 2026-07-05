@@ -6,15 +6,14 @@ import type { Product } from '@/lib/types';
 
 interface ProductCardProps {
   product: Product;
-  media?: Array<{ objectKey: string }>;
 }
 
-export default function ProductCard({ product, media }: ProductCardProps) {
+export default function ProductCard({ product }: ProductCardProps) {
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat('fa-IR').format(amount);
   };
 
-  const firstImage = media?.[0];
+  const firstImage = product.media?.[0];
 
   return (
     <Link
@@ -24,8 +23,8 @@ export default function ProductCard({ product, media }: ProductCardProps) {
       <div className="relative aspect-square bg-gray-100 overflow-hidden">
         {firstImage ? (
           <img
-            src={`/uploads/${firstImage.objectKey}`}
-            alt={product.title}
+            src={firstImage.url}
+            alt={firstImage.alt || product.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
           />

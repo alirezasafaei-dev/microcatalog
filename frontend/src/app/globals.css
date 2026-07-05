@@ -1,3 +1,6 @@
+/* Persian font import - must be before @tailwind */
+@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -31,9 +34,6 @@
     transform: translateY(0);
   }
 }
-
-/* Persian font import */
-@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {
