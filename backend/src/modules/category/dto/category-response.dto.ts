@@ -17,6 +17,13 @@ export class CategoryResponseDto {
   @ApiProperty({ example: true, description: 'Whether the category is active' })
   isActive: boolean;
 
+  @ApiProperty({
+    example: 5,
+    description: 'Number of published products in this category',
+    required: false,
+  })
+  productCount?: number;
+
   @ApiProperty({ example: '2026-04-26T10:30:00Z', description: 'Creation timestamp' })
   createdAt: string;
 

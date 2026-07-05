@@ -2,7 +2,7 @@
 import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { eq, desc, asc, and, count, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
-import { categories } from '../../shared/database/schema/catalog.schema';
+import { categories, products } from '../../shared/database/schema/catalog.schema';
 import { merchants } from '../../shared/database/schema/merchants.schema';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -125,12 +125,29 @@ export class CategoryService {
     const db = this.databaseService.getDb();
 
     const categoryList = await db
-      .select()
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        sortOrder: categories.sortOrder,
+        status: categories.status,
+        createdAt: categories.createdAt,
+        updatedAt: categories.updatedAt,
+        productCount: count(),
+      })
       .from(categories)
+      .leftJoin(
+        products,
+        and(eq(products.categoryId, categories.id), eq(products.status, 'published')),
+      )
       .where(and(eq(categories.merchantId, merchantId), eq(categories.status, 'active')))
+      .groupBy(categories.id)
       .orderBy(asc(categories.sortOrder));
 
-    return categoryList.map((cat) => this.mapToResponseDto(cat));
+    return categoryList.map((cat) => ({
+      ...this.mapToResponseDto(cat),
+      productCount: cat.productCount,
+    }));
   }
 
   async getCategoryById(id: string, merchantId: string): Promise<CategoryResponseDto> {
@@ -150,6 +167,46 @@ export class CategoryService {
     }
 
     return this.mapToResponseDto(category[0]);
+  }
+
+  async getCategoryBySlug(slug: string, merchantId: string): Promise<CategoryResponseDto | null> {
+    const db = this.databaseService.getDb();
+
+    const categoryList = await db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        sortOrder: categories.sortOrder,
+        status: categories.status,
+        createdAt: categories.createdAt,
+        updatedAt: categories.updatedAt,
+        productCount: count(),
+      })
+      .from(categories)
+      .leftJoin(
+        products,
+        and(eq(products.categoryId, categories.id), eq(products.status, 'published')),
+      )
+      .where(
+        and(
+          eq(categories.slug, slug),
+          eq(categories.merchantId, merchantId),
+          eq(categories.status, 'active'),
+        ),
+      )
+      .groupBy(categories.id)
+      .limit(1);
+
+    if (!categoryList || categoryList.length === 0) {
+      return null;
+    }
+
+    const cat = categoryList[0];
+    return {
+      ...this.mapToResponseDto(cat),
+      productCount: cat.productCount,
+    };
   }
 
   async createCategory(

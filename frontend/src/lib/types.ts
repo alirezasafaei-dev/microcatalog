@@ -66,6 +66,7 @@ export interface Category {
   slug: string;
   sortOrder?: number;
   isActive?: boolean;
+  productCount?: number;
   createdAt?: string;
   updatedAt?: string;
 }

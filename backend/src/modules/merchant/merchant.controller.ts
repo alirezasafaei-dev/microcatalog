@@ -1,5 +1,5 @@
-import { Controller, Get, Patch, Body, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Patch, Body, UseGuards, Req, Param } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { MerchantService } from './merchant.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
@@ -63,5 +63,20 @@ export class MerchantController {
     const merchantId = (req as any).merchantId;
     const result = await this.merchantService.updateSettings(merchantId, dto);
     return new BaseResponseDto(result);
+  }
+}
+
+@ApiTags('Public Merchant')
+@Controller('public/merchants')
+export class PublicMerchantController {
+  constructor(private readonly merchantService: MerchantService) {}
+
+  @Get(':slug')
+  @ApiOperation({ summary: 'Get merchant public profile by slug' })
+  @ApiParam({ name: 'slug', description: 'Merchant slug' })
+  @ApiResponse({ type: BaseResponseDto })
+  async getPublicProfile(@Param('slug') slug: string): Promise<BaseResponseDto<any>> {
+    const profile = await this.merchantService.getPublicProfile(slug);
+    return new BaseResponseDto(profile);
   }
 }

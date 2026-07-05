@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { getProducts } from '@/lib/products';
 import { getCategories } from '@/lib/categories';
 import type { Product, Category } from '@/lib/types';
@@ -83,6 +84,27 @@ export default function HomePage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Category Cards */}
+        {categories.length > 0 && !searchQuery && !selectedCategory && (
+          <div className="mb-8">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">دسته‌بندی‌ها</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {categories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  href={`/categories/${cat.slug}`}
+                  className="block p-4 bg-white rounded-lg border border-gray-200 hover:border-blue-300 hover:shadow-sm transition-all"
+                >
+                  <h3 className="font-medium text-gray-900 text-sm">{cat.name}</h3>
+                  {cat.productCount !== undefined && (
+                    <p className="text-xs text-gray-500 mt-1">{cat.productCount} محصول</p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Filter Bar */}
         <FilterBar
           categories={categories}

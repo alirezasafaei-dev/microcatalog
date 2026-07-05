@@ -55,6 +55,24 @@ export class CategoryController {
     return new BaseResponseDto(categories);
   }
 
+  @Get('public/categories/:slug')
+  @ApiOperation({ summary: 'Get category by slug (public)' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Returns category with product count',
+  })
+  async getPublicCategoryBySlug(
+    @Param('slug') slug: string,
+    @Query('merchantSlug') merchantSlug?: string,
+  ): Promise<BaseResponseDto<CategoryResponseDto | null>> {
+    const merchantId = await this.categoryService.resolveMerchantId(merchantSlug);
+    if (!merchantId) {
+      return new BaseResponseDto(null);
+    }
+    const category = await this.categoryService.getCategoryBySlug(slug, merchantId);
+    return new BaseResponseDto(category);
+  }
+
   // ==================== ADMIN ENDPOINTS ====================
 
   @Get('admin/categories')

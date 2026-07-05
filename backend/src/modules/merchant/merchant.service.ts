@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { eq, and, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import { merchants, merchantSettings } from '../../shared/database/schema';
@@ -29,11 +24,7 @@ export class MerchantService {
   async getProfile(merchantId: string): Promise<MerchantProfileResponseDto> {
     const db = this.databaseService.getDb();
 
-    const result = await db
-      .select()
-      .from(merchants)
-      .where(eq(merchants.id, merchantId))
-      .limit(1);
+    const result = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
 
     if (result.length === 0) {
       throw new NotFoundException({
@@ -58,17 +49,63 @@ export class MerchantService {
     };
   }
 
+  async getPublicProfile(slug: string): Promise<any> {
+    const db = this.databaseService.getDb();
+
+    const result = await db
+      .select({
+        id: merchants.id,
+        displayName: merchants.displayName,
+        slug: merchants.slug,
+        bio: merchants.bio,
+        createdAt: merchants.createdAt,
+      })
+      .from(merchants)
+      .where(and(eq(merchants.slug, slug), eq(merchants.isActive, true)))
+      .limit(1);
+
+    if (result.length === 0) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Store not found',
+      });
+    }
+
+    const merchant = result[0];
+
+    // Get settings
+    const settings = await db
+      .select()
+      .from(merchantSettings)
+      .where(eq(merchantSettings.merchantId, merchant.id))
+      .limit(1);
+
+    return {
+      id: merchant.id,
+      displayName: merchant.displayName,
+      slug: merchant.slug,
+      bio: merchant.bio ?? undefined,
+      settings:
+        settings.length > 0
+          ? {
+              contactPhone: settings[0].contactPhone,
+              contactWhatsapp: settings[0].contactWhatsapp,
+              address: settings[0].address,
+              locationLat: settings[0].locationLat,
+              locationLng: settings[0].locationLng,
+            }
+          : null,
+      createdAt: merchant.createdAt.toISOString(),
+    };
+  }
+
   async updateProfile(
     merchantId: string,
     dto: UpdateProfileDto,
   ): Promise<MerchantUpdateResponseDto> {
     const db = this.databaseService.getDb();
 
-    const existing = await db
-      .select()
-      .from(merchants)
-      .where(eq(merchants.id, merchantId))
-      .limit(1);
+    const existing = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
 
     if (existing.length === 0) {
       throw new NotFoundException({
@@ -81,12 +118,7 @@ export class MerchantService {
       const slugConflict = await db
         .select()
         .from(merchants)
-        .where(
-          and(
-            eq(merchants.slug, dto.slug),
-            sql`${merchants.id} != ${merchantId}`,
-          ),
-        )
+        .where(and(eq(merchants.slug, dto.slug), sql`${merchants.id} != ${merchantId}`))
         .limit(1);
 
       if (slugConflict.length > 0) {
@@ -132,10 +164,7 @@ export class MerchantService {
       .limit(1);
 
     if (result.length === 0) {
-      const [newSettings] = await db
-        .insert(merchantSettings)
-        .values({ merchantId })
-        .returning();
+      const [newSettings] = await db.insert(merchantSettings).values({ merchantId }).returning();
 
       return {
         merchantId: newSettings.merchantId,
