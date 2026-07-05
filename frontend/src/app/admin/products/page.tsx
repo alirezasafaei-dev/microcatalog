@@ -1,7 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { getAdminProducts, publishProduct, archiveProduct } from '@/lib/admin-products';
+import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  getAdminProducts,
+  publishProduct,
+  archiveProduct,
+  deleteProduct,
+} from '@/lib/admin-products';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { showToast } from '@/components/Toast';
 import type { Product } from '@/lib/types';
 
 const statusLabels: Record<string, string> = {
@@ -20,8 +28,9 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
-  const loadProducts = async () => {
+  const loadProducts = useCallback(async () => {
     setLoading(true);
     try {
       const result = await getAdminProducts({ limit: 50 });
@@ -31,19 +40,20 @@ export default function AdminProductsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadProducts();
-  }, []);
+  }, [loadProducts]);
 
   const handlePublish = async (id: string, title: string) => {
     if (!window.confirm(`آیا از انتشار «${title}» اطمینان دارید؟`)) return;
     try {
       await publishProduct(id);
+      showToast('success', 'محصول منتشر شد');
       void loadProducts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'خطا');
+      showToast('error', err instanceof Error ? err.message : 'خطا');
     }
   };
 
@@ -51,9 +61,22 @@ export default function AdminProductsPage() {
     if (!window.confirm(`آیا از بایگانی «${title}» اطمینان دارید؟`)) return;
     try {
       await archiveProduct(id);
+      showToast('success', 'محصول بایگانی شد');
       void loadProducts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'خطا');
+      showToast('error', err instanceof Error ? err.message : 'خطا');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteProduct(deleteTarget.id);
+      showToast('success', 'محصول حذف شد');
+      setDeleteTarget(null);
+      void loadProducts();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'خطا در حذف');
     }
   };
 
@@ -63,22 +86,62 @@ export default function AdminProductsPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">محصولات</h1>
-        {!loading && products.length > 0 && (
-          <span className="text-sm text-gray-500">{products.length} محصول</span>
-        )}
+        <div className="flex items-center gap-3">
+          {!loading && products.length > 0 && (
+            <span className="text-sm text-gray-500">{products.length} محصول</span>
+          )}
+          <Link
+            href="/admin/products/new"
+            className="px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700"
+          >
+            + محصول جدید
+          </Link>
+        </div>
       </div>
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={() => setError('')} className="text-red-500 hover:text-red-700" aria-label="بستن">✕</button>
+          <button
+            onClick={() => setError('')}
+            className="text-red-500 hover:text-red-700"
+            aria-label="بستن"
+          >
+            ✕
+          </button>
         </div>
       )}
 
       {loading ? (
-        <div className="text-gray-500">در حال بارگذاری...</div>
+        <div className="space-y-3">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="h-16 bg-gray-100 rounded animate-pulse" />
+          ))}
+        </div>
       ) : products.length === 0 ? (
-        <div className="text-gray-500">هیچ محصولی یافت نشد</div>
+        <div className="text-center py-12">
+          <svg
+            className="mx-auto h-12 w-12 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.5}
+              d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+            />
+          </svg>
+          <h3 className="mt-2 text-sm font-medium text-gray-900">محصولی یافت نشد</h3>
+          <p className="mt-1 text-sm text-gray-500">اولین محصول خود را ایجاد کنید.</p>
+          <Link
+            href="/admin/products/new"
+            className="mt-4 inline-block px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700"
+          >
+            + محصول جدید
+          </Link>
+        </div>
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <div className="overflow-x-auto">
@@ -88,6 +151,9 @@ export default function AdminProductsPage() {
                   <th className="px-4 py-3 text-right font-medium text-gray-700">عنوان</th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">دسته‌بندی</th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">قیمت</th>
+                  <th className="px-4 py-3 text-right font-medium text-gray-700 hidden sm:table-cell">
+                    بازدید
+                  </th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">وضعیت</th>
                   <th className="px-4 py-3 text-right font-medium text-gray-700">عملیات</th>
                 </tr>
@@ -95,19 +161,34 @@ export default function AdminProductsPage() {
               <tbody className="divide-y divide-gray-100">
                 {products.map((product) => (
                   <tr key={product.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-gray-900">{product.title}</td>
+                    <td className="px-4 py-3 text-gray-900 font-medium">{product.title}</td>
                     <td className="px-4 py-3 text-gray-600">{product.category?.name ?? '-'}</td>
-                    <td className="px-4 py-3 text-gray-900">{formatPrice(product.priceAmount)} {product.priceCurrency}</td>
+                    <td className="px-4 py-3 text-gray-900">
+                      {formatPrice(product.priceAmount)} {product.priceCurrency}
+                    </td>
+                    <td className="px-4 py-3 text-gray-500 hidden sm:table-cell">
+                      {product.viewCount ?? 0}
+                    </td>
                     <td className="px-4 py-3">
-                      <span className={`inline-block px-2 py-1 text-xs rounded-full ${statusColors[product.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                      <span
+                        className={`inline-block px-2 py-1 text-xs rounded-full ${statusColors[product.status] ?? 'bg-gray-100 text-gray-600'}`}
+                      >
                         {statusLabels[product.status] ?? product.status}
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex gap-2">
+                      <div className="flex gap-1.5 flex-wrap">
+                        <Link
+                          href={`/admin/products/${product.id}`}
+                          className="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200"
+                        >
+                          ویرایش
+                        </Link>
                         {product.status === 'draft' && (
                           <button
-                            onClick={() => { void handlePublish(product.id, product.title); }}
+                            onClick={() => {
+                              void handlePublish(product.id, product.title);
+                            }}
                             className="text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700"
                           >
                             انتشار
@@ -115,12 +196,20 @@ export default function AdminProductsPage() {
                         )}
                         {product.status === 'published' && (
                           <button
-                            onClick={() => { void handleArchive(product.id, product.title); }}
+                            onClick={() => {
+                              void handleArchive(product.id, product.title);
+                            }}
                             className="text-xs px-2 py-1 bg-gray-500 text-white rounded hover:bg-gray-600"
                           >
                             بایگانی
                           </button>
                         )}
+                        <button
+                          onClick={() => setDeleteTarget(product)}
+                          className="text-xs px-2 py-1 bg-red-50 text-red-600 rounded hover:bg-red-100"
+                        >
+                          حذف
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -130,6 +219,16 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="حذف محصول"
+        message={`آیا از حذف «${deleteTarget?.title}» اطمینان دارید؟ این عمل غیرقابل بازگشت است.`}
+        confirmLabel="حذف"
+        variant="danger"
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

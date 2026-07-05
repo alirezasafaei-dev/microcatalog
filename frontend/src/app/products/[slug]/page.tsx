@@ -7,6 +7,10 @@ interface ProductMeta {
   title?: string;
   summary?: string;
   description?: string;
+  priceAmount?: number;
+  priceCurrency?: string;
+  category?: { name: string };
+  media?: Array<{ objectKey: string }>;
 }
 
 async function getProductMeta(slug: string): Promise<ProductMeta | null> {
@@ -31,15 +35,34 @@ export async function generateMetadata({
   const product = await getProductMeta(slug);
 
   if (!product) {
-    return { title: 'محصول یافت نشد | میکروکتالوگ' };
+    return { title: 'محصول یافت نشد' };
   }
 
+  const description = product.summary || product.description || `مشاهده محصول ${product.title}`;
+  const imageUrl = product.media?.[0]?.objectKey
+    ? `/uploads/${product.media[0].objectKey}`
+    : undefined;
+
   return {
-    title: `${product.title} | میکروکتالوگ`,
-    description: product.summary || product.description || `مشاهده محصول ${product.title}`,
+    title: product.title,
+    description,
+    keywords: [product.title, product.category?.name, 'خرید', 'کاتالوگ'].filter((k): k is string =>
+      Boolean(k),
+    ),
     openGraph: {
       title: product.title,
-      description: product.summary || undefined,
+      description,
+      type: 'website',
+      ...(imageUrl && { images: [{ url: imageUrl, width: 800, height: 800 }] }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: product.title,
+      description,
+      ...(imageUrl && { images: [imageUrl] }),
+    },
+    alternates: {
+      canonical: `/products/${slug}`,
     },
   };
 }

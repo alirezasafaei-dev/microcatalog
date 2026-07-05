@@ -103,10 +103,10 @@ Recommended:
 - Staging Web: `staging.<domain>`
 
 Example:
-- `microcatalog.ir`
-- `api.microcatalog.ir`
-- `staging.microcatalog.ir`
-- `api.staging.microcatalog.ir`
+- `alirezasafeidev.ir`
+- `api.alirezasafeidev.ir`
+- `staging.alirezasafeidev.ir`
+- `api.staging.alirezasafeidev.ir`
 
 ---
 

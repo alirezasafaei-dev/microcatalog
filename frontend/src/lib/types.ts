@@ -44,6 +44,7 @@ export interface Product {
     name: string;
     slug?: string;
   };
+  viewCount?: number;
   createdAt: string;
   updatedAt: string;
   publishedAt?: string;

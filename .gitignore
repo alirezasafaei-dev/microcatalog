@@ -15,6 +15,7 @@ out/
 .env.local
 .env.*.local
 .env.production
+.env.vps
 
 # Logs
 logs/
@@ -52,3 +53,14 @@ docker-compose.override.yml
 .obsidian/
 
 merge_all_branches.sh
+
+# Deployment scripts (contain sensitive info)
+deploy*.sh
+deploy*.py
+vps_setup*.py
+vps_setup*.sh
+ssh_key_setup.exp
+
+# Deployment documentation with sensitive info
+DEPLOYMENT.md
+DEPLOY.md

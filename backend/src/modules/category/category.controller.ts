@@ -4,6 +4,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Body,
   Query,
@@ -136,5 +137,24 @@ export class CategoryController {
     const merchantId = (req as any).merchantId;
     const category = await this.categoryService.getCategoryById(id, merchantId);
     return new BaseResponseDto(category);
+  }
+
+  @Delete('admin/categories/:id')
+  @UseGuards(AuthGuard, AdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete category (admin)' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Category deleted successfully',
+  })
+  @ApiParam({ name: 'id', description: 'Category ID' })
+  async deleteCategory(
+    @Param('id') id: string,
+    @Req() req: Request,
+  ): Promise<BaseResponseDto<null>> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    await this.categoryService.deleteCategory(id, merchantId);
+    return new BaseResponseDto(null);
   }
 }

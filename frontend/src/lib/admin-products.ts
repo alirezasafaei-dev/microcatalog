@@ -43,6 +43,10 @@ export async function getAdminProducts(params?: {
   return fetchAuthApi<AdminProductListResponse>(`/admin/products${qs ? `?${qs}` : ''}`);
 }
 
+export async function getAdminProduct(id: string): Promise<Product> {
+  return fetchAuthApi<Product>(`/admin/products/${id}`);
+}
+
 export async function createProduct(data: CreateProductData): Promise<Product> {
   return fetchAuthApi<Product>('/admin/products', {
     method: 'POST',
@@ -66,5 +70,11 @@ export async function publishProduct(id: string): Promise<Product> {
 export async function archiveProduct(id: string): Promise<Product> {
   return fetchAuthApi<Product>(`/admin/products/${id}/archive`, {
     method: 'POST',
+  });
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  return fetchAuthApi<void>(`/admin/products/${id}`, {
+    method: 'DELETE',
   });
 }

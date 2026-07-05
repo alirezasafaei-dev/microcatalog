@@ -59,6 +59,7 @@ done
 SHARED_DIR="$BASE_DIR/shared"
 ENV_DIR="$SHARED_DIR/env"
 LOG_DIR="$SHARED_DIR/logs"
+UPLOADS_DIR="$SHARED_DIR/uploads"
 RELEASES_DIR="$BASE_DIR/releases/$ENVIRONMENT"
 CURRENT_LINK="$BASE_DIR/current/$ENVIRONMENT"
 RELEASE_DIR="$RELEASES_DIR/$RELEASE_ID"
@@ -71,7 +72,7 @@ FRONTEND_PORT="3023"
 [[ "$ENVIRONMENT" == "production" ]] && BACKEND_PORT="3020"
 [[ "$ENVIRONMENT" == "production" ]] && FRONTEND_PORT="3022"
 
-mkdir -p "$ENV_DIR" "$LOG_DIR" "$RELEASES_DIR" "$BASE_DIR/current"
+mkdir -p "$ENV_DIR" "$LOG_DIR" "$UPLOADS_DIR" "$RELEASES_DIR" "$BASE_DIR/current"
 [[ -f "$ENV_FILE" ]] || { echo "[deploy] missing env file: $ENV_FILE" >&2; exit 1; }
 
 mkdir -p "$RELEASE_DIR"
@@ -89,18 +90,43 @@ set -a
 source "$ENV_FILE"
 set +a
 
+# Derive domain-dependent vars from BASE_DOMAIN
+BASE_URL="https://${BASE_DOMAIN}"
+CORS_ORIGIN="https://${BASE_DOMAIN}"
+FRONTEND_URL="https://${BASE_DOMAIN}"
+NEXT_PUBLIC_API_URL="https://${BASE_DOMAIN}/api/v1"
+export BASE_URL CORS_ORIGIN FRONTEND_URL NEXT_PUBLIC_API_URL
+
+# Generate nginx config from template
+NGINX_TEMPLATE="$RELEASE_DIR/ops/nginx/microcatalog.conf"
+if [[ -f "$NGINX_TEMPLATE" ]]; then
+  sed -e "s|__BASE_DOMAIN__|${BASE_DOMAIN}|g" "$NGINX_TEMPLATE" > /tmp/microcatalog_nginx.conf
+  sudo cp /tmp/microcatalog_nginx.conf /etc/nginx/sites-available/microcatalog.conf
+  sudo nginx -t && sudo systemctl reload nginx
+  echo "[deploy] nginx config updated for domain: $BASE_DOMAIN"
+fi
+
 export NODE_ENV=production
 export HOSTNAME=127.0.0.1
+mkdir -p "$RELEASE_DIR/backend/logs"
+ln -sfn "$UPLOADS_DIR" "$RELEASE_DIR/backend/uploads"
+
+# Apply database migrations before building and starting services.
+cd "$RELEASE_DIR/backend"
+pnpm db:migrate
 
 # Build backend
 export PORT=$BACKEND_PORT
-cd "$RELEASE_DIR/backend"
 pnpm build
 
 # Build frontend
 cd "$RELEASE_DIR/frontend"
 export PORT=$FRONTEND_PORT
 pnpm build
+
+# Copy static assets for standalone mode
+cp -r .next/static .next/standalone/frontend/.next/static
+[ -d public ] && cp -r public .next/standalone/frontend/public || true
 
 cd "$RELEASE_DIR"
 

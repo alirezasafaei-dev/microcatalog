@@ -1,4 +1,15 @@
-import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Req } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  Query,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ProductService } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -78,6 +89,14 @@ export class AdminProductController {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const merchantId = (req as any).merchantId;
     return this.productService.archive(merchantId, id);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete product (admin)' })
+  async delete(@Param('id') id: string, @Req() req: Request) {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const merchantId = (req as any).merchantId;
+    await this.productService.deleteProduct(merchantId, id);
   }
 }
 

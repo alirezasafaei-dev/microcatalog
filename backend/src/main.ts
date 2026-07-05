@@ -70,7 +70,7 @@ async function bootstrap(): Promise<void> {
   );
 
   app.enableCors({
-    origin: isProduction ? process.env.FRONTEND_URL : true,
+    origin: isProduction ? (process.env.FRONTEND_URL || `https://${process.env.BASE_DOMAIN}`) : true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-ID'],

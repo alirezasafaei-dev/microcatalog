@@ -1,19 +1,19 @@
 # Agent Governance - MicroCatalog
 
-**Last Updated**: 2026-06-24
-**Status**: ✅ Active
-**Phase**: MVP foundation and backend baseline development
+**Last Updated**: 2026-06-30
+**Status**: Active
+**Phase**: Full product catalog development
 
 ---
 
-## 🤖 Agent Guidelines
+## Agent Guidelines
 
 ### Preferred Agent Profiles
 
-- **subagent_general**: Use for general development tasks requiring write access
-- **subagent_explore**: Use for codebase exploration and research
-- **deep-review**: Use for complex architectural decisions
-- **fast-fix**: Use for quick bug fixes and small feature additions
+- **subagent_general**: Backend API, frontend UI, database changes, features
+- **subagent_explore**: Codebase exploration, research, pattern analysis
+- **deep-review**: Architectural decisions, security-sensitive work
+- **fast-fix**: Bug fixes, minor improvements
 
 ### Agent Working Directory
 
@@ -23,15 +23,14 @@
 
 ### Key Constraints
 
-- **MVP Focus**: Keep implementation simple and focused
-- **No Global Installs**: Use project-local dependencies only
-- **Testing Required**: All changes must pass tests
-- **Code Quality**: Must pass quality checks
-- **Security First**: No hardcoded secrets
+- No global installs — project-local dependencies only
+- All changes must pass tests and quality checks
+- No hardcoded secrets
+- Follow existing code patterns
 
 ---
 
-## 🚦 Decision Rules
+## Decision Rules
 
 ### When to Use `subagent_general`
 
@@ -43,7 +42,7 @@
 
 ### When to Use `subagent_explore`
 
-- Understanding MVP architecture
+- Understanding architecture
 - Researching implementation patterns
 - Analyzing dependencies
 
@@ -61,85 +60,72 @@
 
 ---
 
-## 📋 Execution Checklist
+## Execution Checklist
 
 ### Pre-Development
 
 - [ ] Read relevant code
-- [ ] Understand MVP scope
+- [ ] Understand feature scope
 - [ ] Check for simplicity
 - [ ] Review implementation approach
 
 ### During Development
 
-- [ ] Keep implementation simple
 - [ ] Write/update tests
-- [ ] Follow MVP patterns
+- [ ] Follow existing patterns
 - [ ] Implement proper error handling
 
 ### Post-Development
 
 - [ ] Run quality checks
 - [ ] Run tests
-- [ ] Verify MVP functionality
+- [ ] Verify functionality
 - [ ] Update documentation
 
 ---
 
-## 🚨 Critical Rules
+## Critical Rules
 
 ### NEVER
 
 - Over-engineer solutions
-- Add features outside MVP scope
+- Add features outside scope
 - Commit `.env` files or secrets
 - Skip tests
 - Ignore code quality
+- Display sensitive information in outputs or logs
+- Hardcode credentials in scripts or documentation
 
 ### ALWAYS
 
-- Keep implementation simple
-- Focus on MVP completion
 - Write tests
 - Follow existing patterns
 - Maintain code quality
+- Protect sensitive information
+- Use placeholders for sensitive data in documentation
 
 ---
 
-## 📊 Quality Gates
+## Quality Gates
 
 ### Must Pass Before Merge
 
-- ✅ Backend tests passing
-- ✅ Frontend tests passing
-- ✅ Code quality checks
-- ✅ Linting clean
-- ✅ Type checking clean
+- Backend tests passing
+- Frontend lint/typecheck clean
+- No regressions in existing features
+- Deployed and verified on VPS
 
 ---
 
-## 🆘 Troubleshooting
-
-### Build Failures
-
-```bash
-# Clear caches
-rm -rf node_modules .venv
-
-# Reinstall dependencies
-pnpm install
-```
-
----
-
-## 📚 Project-Specific Resources
+## Project Resources
 
 ### Key Files
 
 - **Backend Config**: `backend/package.json`
 - **Frontend Config**: `frontend/package.json`
 - **Database**: Drizzle schema and migration files
-- **Environment**: `.env.example`
+- **Roadmap**: `docs/ROADMAP-FULL.md`
+- **Environment**: `.env.production.example`
 
 ### Important Commands
 
@@ -147,7 +133,4 @@ pnpm install
 - **Frontend**: `pnpm dev:frontend`
 - **Tests**: `pnpm test`
 - **Lint**: `pnpm lint`
-
----
-
-_This governance document ensures focused MVP development for the MicroCatalog project._
+- **Deploy**: `./ops/deploy/deploy.sh --env production --source-dir .`

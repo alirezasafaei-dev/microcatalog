@@ -1,4 +1,6 @@
-# MVP Execution Plan and Task Board
+# MVP Execution Plan — SUPERSEDED
+
+> **This document is archived.** The full roadmap is at `docs/ROADMAP-FULL.md`.
 
 **Updated:** 2026-06-25
 **Owner:** Engineering

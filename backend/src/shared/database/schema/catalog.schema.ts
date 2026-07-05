@@ -48,6 +48,7 @@ export const products = pgTable(
     description: text('description'),
     priceText: varchar('price_text', { length: 80 }),
     status: productStatus('status').notNull().default('draft'),
+    viewCount: integer('view_count').notNull().default(0),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

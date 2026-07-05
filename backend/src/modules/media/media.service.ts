@@ -30,7 +30,8 @@ export class MediaService implements OnModuleInit {
     private readonly auditService: AuditService,
   ) {
     this.uploadDir = this.configService.get<string>('UPLOAD_DIR', 'uploads');
-    this.baseUrl = this.configService.get<string>('BASE_URL', 'http://localhost:3000');
+    const baseDomain = this.configService.get<string>('BASE_DOMAIN');
+    this.baseUrl = this.configService.get<string>('BASE_URL') || (baseDomain ? `https://${baseDomain}` : 'http://localhost:3000');
   }
 
   async onModuleInit(): Promise<void> {

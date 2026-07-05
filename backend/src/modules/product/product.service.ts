@@ -170,6 +170,7 @@ export class ProductService {
         status: products.status,
         priceText: products.priceText,
         categoryId: products.categoryId,
+        viewCount: products.viewCount,
         createdAt: products.createdAt,
         updatedAt: products.updatedAt,
         categoryName: categories.name,
@@ -504,6 +505,34 @@ export class ProductService {
     };
   }
 
+  async deleteProduct(merchantId: string, id: string): Promise<void> {
+    const db = this.databaseService.getDb();
+
+    const existing = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, id), eq(products.merchantId, merchantId)))
+      .limit(1);
+
+    if (!existing || existing.length === 0) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Product not found',
+      });
+    }
+
+    await db.delete(products).where(eq(products.id, id));
+
+    await this.auditService.logEvent({
+      actorId: merchantId,
+      actorType: 'merchant',
+      eventType: AuditEventType.PRODUCT_DELETED,
+      entityType: EntityType.PRODUCT,
+      entityId: id,
+      payload: {},
+    });
+  }
+
   async findPublic(
     query: PublicProductListQueryDto,
   ): Promise<{ items: ProductListResponseDto[]; meta: PaginationMetaDto }> {
@@ -548,6 +577,7 @@ export class ProductService {
         status: products.status,
         priceText: products.priceText,
         categoryId: products.categoryId,
+        viewCount: products.viewCount,
         createdAt: products.createdAt,
         updatedAt: products.updatedAt,
         categoryName: categories.name,
@@ -592,7 +622,13 @@ export class ProductService {
       });
     }
 
-    return this.mapToProductResponse(product[0]);
+    // Increment view count
+    await db
+      .update(products)
+      .set({ viewCount: sql`${products.viewCount} + 1` })
+      .where(eq(products.id, product[0].id));
+
+    return this.mapToProductResponse({ ...product[0], viewCount: (product[0].viewCount ?? 0) + 1 });
   }
 
   private mapToProductResponse(product: any): ProductResponseDto {
@@ -610,6 +646,7 @@ export class ProductService {
       priceAmount,
       priceCurrency,
       categoryId: product.categoryId,
+      viewCount: product.viewCount ?? 0,
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),
       publishedAt: product.publishedAt?.toISOString(),
@@ -630,6 +667,7 @@ export class ProductService {
       status: product.status,
       priceAmount,
       priceCurrency,
+      viewCount: product.viewCount ?? 0,
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),
     };

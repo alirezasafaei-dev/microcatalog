@@ -1,4 +1,6 @@
-# MVP Backlog
+# MVP Backlog — ARCHIVED
+
+> **This document is archived.** The full roadmap is at `docs/ROADMAP-FULL.md`.
 
 ## 1. Purpose
 

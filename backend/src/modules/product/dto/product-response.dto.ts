@@ -104,6 +104,9 @@ export class ProductResponseDto {
 
   @ApiProperty({ required: false })
   archivedAt?: string;
+
+  @ApiProperty({ required: false })
+  viewCount?: number;
 }
 
 export class ProductListResponseDto {
@@ -142,6 +145,9 @@ export class ProductListResponseDto {
 
   @ApiProperty()
   updatedAt: string;
+
+  @ApiProperty({ required: false })
+  viewCount?: number;
 }
 
 export class ProductPublishResponseDto {
