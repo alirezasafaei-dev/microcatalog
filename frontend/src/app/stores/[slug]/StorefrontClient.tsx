@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import ProductGrid from '@/components/ProductGrid';
 import Pagination from '@/components/Pagination';
+import Breadcrumbs from '@/components/Breadcrumbs';
 import { getMerchantProducts } from '@/lib/storefront';
 import type { MerchantPublicProfile } from '@/lib/storefront';
 import type { Product } from '@/lib/types';
@@ -38,6 +39,8 @@ export default function StorefrontClient({ merchant }: Props) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <Breadcrumbs />
+
       {/* Merchant Header */}
       <div className="mb-8 bg-white rounded-lg border border-gray-200 p-6">
         <h1 className="text-2xl font-bold text-gray-900">{merchant.displayName}</h1>

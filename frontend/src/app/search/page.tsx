@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { getProducts } from '@/lib/products';
 import ProductGrid from '@/components/ProductGrid';
 import Pagination from '@/components/Pagination';
+import Breadcrumbs from '@/components/Breadcrumbs';
 import type { Product, ApiMeta } from '@/lib/types';
 
 function SearchResults() {
@@ -45,13 +46,7 @@ function SearchResults() {
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <nav className="mb-6 text-sm">
-          <Link href="/" className="text-blue-600 hover:text-blue-800">
-            کاتالوگ
-          </Link>
-          <span className="mx-2 text-gray-400">/</span>
-          <span className="text-gray-600">جستجو</span>
-        </nav>
+        <Breadcrumbs />
 
         <h1 className="text-2xl font-bold text-gray-900 mb-2">
           نتایج جستجو برای &ldquo;{q}&rdquo;

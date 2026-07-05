@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { getProductBySlug } from '@/lib/products';
+import Breadcrumbs from '@/components/Breadcrumbs';
 import type { Product } from '@/lib/types';
 
 export default function ProductDetailClient() {
@@ -105,19 +106,7 @@ export default function ProductDetailClient() {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <nav className="mb-8 text-sm">
-          <Link href="/" className="text-blue-600 hover:text-blue-800">
-            کاتالوگ
-          </Link>
-          <span className="mx-2 text-gray-400">/</span>
-          {product.category && (
-            <>
-              <span className="text-gray-600">{product.category.name}</span>
-              <span className="mx-2 text-gray-400">/</span>
-            </>
-          )}
-          <span className="text-gray-600">{product.title}</span>
-        </nav>
+        <Breadcrumbs />
 
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 p-6">
