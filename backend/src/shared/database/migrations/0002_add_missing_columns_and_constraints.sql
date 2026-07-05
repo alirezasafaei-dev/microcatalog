@@ -31,3 +31,7 @@ CREATE INDEX IF NOT EXISTS "sessions_token_prefix_idx" ON "sessions" USING btree
 
 -- 6. Add products.summary column (missing from 0000)
 ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "summary" varchar(500);
+--> statement-breakpoint
+
+-- 7. Add products.view_count column (tracked in 0001 but may not be applied)
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "view_count" integer DEFAULT 0 NOT NULL;

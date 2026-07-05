@@ -19,10 +19,16 @@ describe('Product & Category API Contract', () => {
     process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
     process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
     const dbPassword = process.env.DB_PASSWORD || 'postgres';
-    const connectionString = process.env.DATABASE_URL ||
+    const connectionString =
+      process.env.DATABASE_URL ||
       `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
     pool = new Pool({ connectionString });
     const db = drizzle(pool, { schema });
+
+    await db.execute(
+      sql`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "view_count" integer DEFAULT 0 NOT NULL`,
+    );
+    await db.execute(sql`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "summary" varchar(500)`);
 
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('audit_events')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('product_media')} CASCADE;`);
