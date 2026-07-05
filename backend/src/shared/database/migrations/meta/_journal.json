@@ -22,6 +22,13 @@
       "when": 1783120001000,
       "tag": "0002_add_missing_columns_and_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1783200000000,
+      "tag": "0003_add_product_attributes_seo",
+      "breakpoints": true
     }
   ]
 }

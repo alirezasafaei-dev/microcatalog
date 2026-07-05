@@ -13,6 +13,7 @@ export async function getProducts(params?: ProductListParams): Promise<ProductLi
   if (params?.page) queryParams.append('page', params.page.toString());
   if (params?.pageSize) queryParams.append('limit', params.pageSize.toString());
   if (params?.categoryId) queryParams.append('categoryId', params.categoryId);
+  if (params?.merchantId) queryParams.append('merchantId', params.merchantId);
   if (params?.q) queryParams.append('q', params.q);
   if (params?.sort) {
     const [sortField, sortOrder] = params.sort.split(':');

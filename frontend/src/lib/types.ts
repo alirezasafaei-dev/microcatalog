@@ -76,6 +76,7 @@ export interface ProductListParams {
   page?: number;
   pageSize?: number;
   categoryId?: string;
+  merchantId?: string;
   q?: string;
   sort?: 'createdAt:desc' | 'priceAmount:asc' | 'priceAmount:desc';
 }

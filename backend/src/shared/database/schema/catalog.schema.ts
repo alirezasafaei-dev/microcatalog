@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -47,6 +48,8 @@ export const products = pgTable(
     summary: varchar('summary', { length: 500 }),
     description: text('description'),
     priceText: varchar('price_text', { length: 80 }),
+    attributes: jsonb('attributes'),
+    seo: jsonb('seo'),
     status: productStatus('status').notNull().default('draft'),
     viewCount: integer('view_count').notNull().default(0),
     publishedAt: timestamp('published_at', { withTimezone: true }),

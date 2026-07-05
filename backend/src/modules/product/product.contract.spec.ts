@@ -29,6 +29,8 @@ describe('Product & Category API Contract', () => {
       sql`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "view_count" integer DEFAULT 0 NOT NULL`,
     );
     await db.execute(sql`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "summary" varchar(500)`);
+    await db.execute(sql`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "attributes" jsonb`);
+    await db.execute(sql`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "seo" jsonb`);
 
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('audit_events')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('product_media')} CASCADE;`);

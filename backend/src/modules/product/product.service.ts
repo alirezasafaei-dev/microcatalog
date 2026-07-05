@@ -99,6 +99,10 @@ export class ProductService {
         description: createProductDto.description,
         categoryId: createProductDto.categoryId,
         priceText: `${createProductDto.priceAmount} ${createProductDto.priceCurrency}`,
+        attributes: createProductDto.attributes
+          ? JSON.stringify(createProductDto.attributes)
+          : null,
+        seo: createProductDto.seo ? JSON.stringify(createProductDto.seo) : null,
         status: 'draft',
       })
       .returning();
@@ -314,6 +318,12 @@ export class ProductService {
       const priceCurrency = updateProductDto.priceCurrency ?? 'IRR';
       updateValues.priceText = `${priceAmount} ${priceCurrency}`;
     }
+    if (updateProductDto.attributes !== undefined)
+      updateValues.attributes = updateProductDto.attributes
+        ? JSON.stringify(updateProductDto.attributes)
+        : null;
+    if (updateProductDto.seo !== undefined)
+      updateValues.seo = updateProductDto.seo ? JSON.stringify(updateProductDto.seo) : null;
 
     // Update product
     await db.update(products).set(updateValues).where(eq(products.id, id));
@@ -545,7 +555,15 @@ export class ProductService {
     query: PublicProductListQueryDto,
   ): Promise<{ items: ProductListResponseDto[]; meta: PaginationMetaDto }> {
     const db = this.databaseService.getDb();
-    const { page = 1, limit = 10, categoryId, q, sort = 'createdAt', order = 'desc' } = query;
+    const {
+      page = 1,
+      limit = 10,
+      categoryId,
+      merchantId,
+      q,
+      sort = 'createdAt',
+      order = 'desc',
+    } = query;
     const offset = (page - 1) * limit;
 
     // Build where conditions - only published products
@@ -553,6 +571,10 @@ export class ProductService {
 
     if (categoryId) {
       conditions.push(eq(products.categoryId, categoryId));
+    }
+
+    if (merchantId) {
+      conditions.push(eq(products.merchantId, merchantId));
     }
 
     if (q) {
@@ -684,7 +706,7 @@ export class ProductService {
     const priceAmount = parseInt(priceParts[0]) || 0;
     const priceCurrency = priceParts[1] || 'IRR';
 
-    return {
+    const response: ProductResponseDto = {
       id: product.id,
       title: product.title,
       slug: product.slug,
@@ -700,6 +722,18 @@ export class ProductService {
       publishedAt: product.publishedAt?.toISOString(),
       archivedAt: product.archivedAt?.toISOString(),
     };
+
+    if (product.attributes) {
+      response.attributes =
+        typeof product.attributes === 'string'
+          ? JSON.parse(product.attributes)
+          : product.attributes;
+    }
+    if (product.seo) {
+      response.seo = typeof product.seo === 'string' ? JSON.parse(product.seo) : product.seo;
+    }
+
+    return response;
   }
 
   private mapToProductListResponse(product: any): ProductListResponseDto {

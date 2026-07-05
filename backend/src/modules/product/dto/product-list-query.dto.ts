@@ -83,6 +83,11 @@ export class PublicProductListQueryDto {
   @IsUUID()
   categoryId?: string;
 
+  @ApiProperty({ description: 'Filter by merchant ID', required: false })
+  @IsOptional()
+  @IsUUID()
+  merchantId?: string;
+
   @ApiProperty({ description: 'Search in title and slug', required: false })
   @IsOptional()
   @IsString()
