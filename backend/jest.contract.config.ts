@@ -13,6 +13,7 @@ const config: Config = {
   },
   setupFilesAfterEnv: [],
   testTimeout: 30000,
+  maxWorkers: 1,
 };
 
 export default config;

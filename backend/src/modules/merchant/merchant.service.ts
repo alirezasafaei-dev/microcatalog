@@ -3,6 +3,7 @@ import { eq, and, sql, count } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import { merchants, merchantSettings, products, categories } from '../../shared/database/schema';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { CompleteOnboardingDto } from './dto/complete-onboarding.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 import {
   MerchantProfileResponseDto,
@@ -21,7 +22,10 @@ export class MerchantService {
     private readonly auditService: AuditService,
   ) {}
 
-  async getProfile(merchantId: string): Promise<MerchantProfileResponseDto> {
+  async getProfile(
+    merchantId: string,
+    membershipRole = 'owner',
+  ): Promise<MerchantProfileResponseDto> {
     const db = this.databaseService.getDb();
 
     const result = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
@@ -41,7 +45,7 @@ export class MerchantService {
       displayName: merchant.displayName,
       slug: merchant.slug,
       bio: merchant.bio ?? undefined,
-      role: merchant.role,
+      membershipRole,
       status: merchant.status,
       isActive: merchant.isActive,
       createdAt: merchant.createdAt.toISOString(),
@@ -296,5 +300,70 @@ export class MerchantService {
       totalCategories: totalCategories.total,
       totalViews: totalViews.total,
     };
+  }
+
+  async getOnboardingStatus(merchantId: string) {
+    const db = this.databaseService.getDb();
+    const result = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
+
+    if (result.length === 0) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Merchant not found',
+      });
+    }
+
+    const merchant = result[0];
+    return {
+      completed: Boolean(merchant.onboardingCompletedAt),
+      displayName: merchant.displayName,
+      slug: merchant.slug,
+      bio: merchant.bio ?? undefined,
+    };
+  }
+
+  async completeOnboarding(
+    merchantId: string,
+    dto: CompleteOnboardingDto,
+  ): Promise<{ completed: boolean; slug: string }> {
+    const db = this.databaseService.getDb();
+    const existing = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
+
+    if (existing.length === 0) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Merchant not found',
+      });
+    }
+
+    const slugConflict = await db
+      .select()
+      .from(merchants)
+      .where(and(eq(merchants.slug, dto.slug), sql`${merchants.id} != ${merchantId}`))
+      .limit(1);
+
+    if (slugConflict.length > 0) {
+      throw new ConflictException({
+        code: ErrorCode.CONFLICT,
+        message: 'Merchant with this slug already exists',
+        details: { field: 'slug' },
+      });
+    }
+
+    const now = new Date();
+    await db
+      .update(merchants)
+      .set({
+        displayName: dto.displayName,
+        slug: dto.slug,
+        bio: dto.bio ?? null,
+        onboardingCompletedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(merchants.id, merchantId));
+
+    this.logger.log(`Onboarding completed for merchant ${merchantId}`);
+
+    return { completed: true, slug: dto.slug };
   }
 }

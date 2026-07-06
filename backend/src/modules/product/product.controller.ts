@@ -25,12 +25,12 @@ import {
 } from './dto/product-response.dto';
 import { ApiPaginatedResponse } from '../../shared/decorators/api-paginated-response.decorator';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
+import { MerchantMemberGuard } from '../auth/guards/merchant-member.guard';
 
 @ApiTags('Admin Products')
 @ApiBearerAuth()
 @Controller('admin/products')
-@UseGuards(AuthGuard, AdminGuard)
+@UseGuards(AuthGuard, MerchantMemberGuard)
 export class AdminProductController {
   constructor(private readonly productService: ProductService) {}
 

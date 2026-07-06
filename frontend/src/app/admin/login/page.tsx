@@ -1,110 +1,48 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { requestOtp, verifyOtp } from '@/lib/auth';
-
-type Step = 'phone' | 'otp';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import AuthForm from '@/components/AuthForm';
+import { getOnboardingStatus } from '@/lib/onboarding';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>('phone');
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const searchParams = useSearchParams();
+  const redirect = searchParams.get('redirect');
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
+  const handleSuccess = async () => {
     try {
-      await requestOtp(phone);
-      setStep('otp');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'خطا در ارسال کد');
-    } finally {
-      setLoading(false);
+      const status = await getOnboardingStatus();
+      if (!status.completed) {
+        router.push('/admin/onboarding');
+        return;
+      }
+    } catch {
+      router.push('/admin/onboarding');
+      return;
     }
-  };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      await verifyOtp(phone, otp);
-      router.push('/admin');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'کد نامعتبر است');
-    } finally {
-      setLoading(false);
+    if (redirect && redirect.startsWith('/admin')) {
+      router.push(redirect);
+      return;
     }
+    router.push('/admin');
   };
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-lg shadow-md p-6">
-        <h1 className="text-xl font-bold text-center text-gray-900 mb-6">ورود به پنل مدیریت</h1>
-
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">{error}</div>
-        )}
-
-        {step === 'phone' ? (
-          <form onSubmit={(e) => { void handleRequestOtp(e); }} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">شماره موبایل</label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+989123456789"
-                dir="ltr"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-left"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-            >
-              {loading ? 'در حال ارسال...' : 'ارسال کد تایید'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={(e) => { void handleVerifyOtp(e); }} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">کد تایید</label>
-              <input
-                type="text"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                placeholder="123456"
-                dir="ltr"
-                maxLength={6}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-left tracking-widest"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-            >
-              {loading ? 'در حال تایید...' : 'تایید'}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setStep('phone'); setOtp(''); setError(''); }}
-              className="w-full py-2 text-sm text-gray-600 hover:text-gray-900"
-            >
-              تغییر شماره موبایل
-            </button>
-          </form>
-        )}
-      </div>
+      <AuthForm
+        title="ورود به پنل مدیریت"
+        onSuccess={() => { void handleSuccess(); }}
+        footer={
+          <>
+            حساب ندارید؟{' '}
+            <Link href="/signup" className="text-blue-600 hover:underline">
+              شروع رایگان
+            </Link>
+          </>
+        }
+      />
     </div>
   );
 }

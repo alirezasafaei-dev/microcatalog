@@ -29,8 +29,18 @@ export default function Footer() {
             <h3 className="text-sm font-semibold text-gray-900 mb-3">فروشندگان</h3>
             <ul className="space-y-2 text-sm text-gray-600">
               <li>
-                <Link href="/admin" className="hover:text-blue-600">
-                  پنل مدیریت
+                <Link href="/signup" className="hover:text-blue-600">
+                  شروع رایگان
+                </Link>
+              </li>
+              <li>
+                <Link href="/pricing" className="hover:text-blue-600">
+                  تعرفه‌ها
+                </Link>
+              </li>
+              <li>
+                <Link href="/admin/login" className="hover:text-blue-600">
+                  ورود فروشندگان
                 </Link>
               </li>
               <li>

@@ -4,8 +4,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '../../shared/database/schema';
 import { sql } from 'drizzle-orm';
-import { PasswordUtil } from '../../shared/utils/password.util';
 import { createTestApp } from '../../shared/test-utils';
+import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
 
 describe('Product & Category API Contract', () => {
   let app: INestApplication;
@@ -42,26 +42,16 @@ describe('Product & Category API Contract', () => {
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('sessions')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('otp_challenges')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchant_settings')} CASCADE;`);
+    await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchant_members')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchants')} CASCADE;`);
+    await db.execute(sql`TRUNCATE TABLE ${sql.identifier('users')} CASCADE;`);
 
-    merchantId = crypto.randomUUID();
-    const otpHash = await PasswordUtil.hash('123456');
-    await db.insert(schema.merchants).values({
-      id: merchantId,
+    const seeded = await seedMerchantWithAuth(db, {
       phone: '+989120000099',
       displayName: 'Test Store',
       slug: 'test-store',
-      role: 'admin',
-      status: 'active',
-      isActive: true,
     });
-    await db.insert(schema.otpChallenges).values({
-      phone: '+989120000099',
-      otpHash,
-      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-      attemptCount: 0,
-      maxAttempts: 5,
-    });
+    merchantId = seeded.merchantId;
 
     app = await createTestApp();
 

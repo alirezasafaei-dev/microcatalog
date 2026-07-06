@@ -1,8 +1,8 @@
 # Agent Governance - MicroCatalog
 
-**Last Updated**: 2026-06-30
+**Last Updated**: 2026-07-06
 **Status**: Active
-**Phase**: Full product catalog development
+**Phase**: SaaS transformation (Freemium + ZarinPal) — see `docs/ROADMAP-FULL.md`
 
 ---
 
@@ -133,4 +133,5 @@
 - **Frontend**: `pnpm dev:frontend`
 - **Tests**: `pnpm test`
 - **Lint**: `pnpm lint`
-- **Deploy**: `./ops/deploy/deploy.sh --env production --source-dir .`
+- **Deploy**: `pnpm deploy:production` (یا `./ops/deploy/push-and-deploy.sh --env production`)
+- **Deploy guide**: `DEPLOY.md` — راهنمای VPS + دامنه + TLS

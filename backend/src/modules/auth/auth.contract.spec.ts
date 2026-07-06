@@ -22,7 +22,9 @@ describe('Auth API Contract', () => {
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('sessions')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('otp_challenges')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchant_settings')} CASCADE;`);
+    await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchant_members')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchants')} CASCADE;`);
+    await db.execute(sql`TRUNCATE TABLE ${sql.identifier('users')} CASCADE;`);
 
     app = await createTestApp();
   });

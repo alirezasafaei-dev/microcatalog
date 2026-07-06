@@ -1,5 +1,10 @@
-// path: backend/src/modules/auth/guards/auth.guard.ts
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  UnauthorizedException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthService } from '../auth.service';
 import { ErrorCode } from '../../../shared/enums/error-codes.enum';
@@ -22,40 +27,89 @@ export class AuthGuard implements CanActivate {
       });
     }
 
-    const validation = await this.authService.validateSession(token);
+    const sessionContext = await this.authService.validateSession(token);
 
-    if (!validation.valid) {
+    if (!sessionContext.valid) {
       throw new UnauthorizedException({
         code: ErrorCode.AUTH_TOKEN_INVALID,
         message: 'Invalid or expired authentication token',
       });
     }
 
-    // Attach merchant data and token to request for use in controllers
-    const merchant = await this.authService.getMerchantById(validation.merchantId);
-
-    if (!merchant) {
+    if (sessionContext.revoked) {
       throw new UnauthorizedException({
-        code: ErrorCode.AUTH_MERCHANT_NOT_FOUND,
-        message: 'Merchant not found',
+        code: ErrorCode.AUTH_SESSION_REVOKED,
+        message: 'Session has been revoked',
       });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (request as any).merchant = {
+    const { user, merchant, membership } = sessionContext;
+
+    if (!user.isActive) {
+      throw new ForbiddenException({
+        code: ErrorCode.AUTH_USER_INACTIVE,
+        message: 'User account is inactive',
+      });
+    }
+
+    if (merchant.status === 'suspended' || !merchant.isActive) {
+      throw new ForbiddenException({
+        code: ErrorCode.AUTH_MERCHANT_SUSPENDED,
+        message: 'Merchant account is suspended',
+      });
+    }
+
+    if (!membership) {
+      throw new ForbiddenException({
+        code: ErrorCode.AUTH_MEMBERSHIP_REQUIRED,
+        message: 'Merchant membership required',
+      });
+    }
+
+    const req = request as {
+      user: {
+        id: string;
+        phone: string;
+        displayName?: string;
+        platformRole: string;
+      };
+      merchant: {
+        id: string;
+        phone: string;
+        displayName: string;
+        slug: string;
+        bio?: string;
+        status: string;
+        createdAt: string;
+      };
+      membership: { id: string; role: string };
+      token: string;
+      merchantId: string;
+      userId: string;
+    };
+
+    req.user = {
+      id: user.id,
+      phone: user.phone,
+      displayName: user.displayName ?? undefined,
+      platformRole: user.platformRole,
+    };
+    req.merchant = {
       id: merchant.id,
       phone: merchant.phone,
       displayName: merchant.displayName,
       slug: merchant.slug,
       bio: merchant.bio || undefined,
-      role: merchant.role,
       status: merchant.status,
       createdAt: merchant.createdAt.toISOString(),
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (request as any).token = token;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (request as any).merchantId = validation.merchantId;
+    req.membership = {
+      id: membership.id,
+      role: membership.role,
+    };
+    req.token = token;
+    req.merchantId = merchant.id;
+    req.userId = user.id;
 
     return true;
   }

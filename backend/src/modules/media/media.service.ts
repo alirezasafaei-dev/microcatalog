@@ -10,13 +10,12 @@ import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../shared/database/database.service';
 import { eq, and, desc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { promises as fs } from 'fs';
-import { join, dirname } from 'path';
 import { mediaObjects, productMedia, products } from '../../shared/database/schema';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { MediaUploadDto } from './dto/media-upload.dto';
 import { MediaReorderDto } from './dto/media-reorder.dto';
 import { AuditService, AuditEventType, EntityType } from '../../shared/services/audit.service';
+import { StorageService } from '../../shared/services/storage/storage.service';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
@@ -24,31 +23,16 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
 @Injectable()
 export class MediaService implements OnModuleInit {
   private readonly logger = new Logger(MediaService.name);
-  private readonly uploadDir: string;
-  private readonly baseUrl: string;
 
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
-  ) {
-    this.uploadDir = this.configService.get<string>('UPLOAD_DIR', 'uploads');
-    const baseDomain = this.configService.get<string>('BASE_DOMAIN');
-    this.baseUrl =
-      this.configService.get<string>('BASE_URL') ||
-      (baseDomain ? `https://${baseDomain}` : 'http://localhost:3000');
-  }
+    private readonly storageService: StorageService,
+  ) {}
 
   async onModuleInit(): Promise<void> {
-    await this.ensureUploadDirectory();
-  }
-
-  private async ensureUploadDirectory(): Promise<void> {
-    try {
-      await fs.mkdir(join(process.cwd(), this.uploadDir, 'products'), { recursive: true });
-    } catch (error) {
-      this.logger.error('Failed to create upload directory', error);
-    }
+    // StorageService initializes providers on module init
   }
 
   private validateFile(file: Express.Multer.File): void {
@@ -80,13 +64,9 @@ export class MediaService implements OnModuleInit {
     return `products/${productId}/${uniqueId}.${extension}`;
   }
 
-  private async saveFile(objectKey: string, buffer: Buffer): Promise<void> {
-    const filePath = join(process.cwd(), this.uploadDir, objectKey);
-    const directory = join(process.cwd(), this.uploadDir, dirname(objectKey));
-
+  private async saveFile(objectKey: string, buffer: Buffer, contentType: string): Promise<void> {
     try {
-      await fs.mkdir(directory, { recursive: true });
-      await fs.writeFile(filePath, buffer);
+      await this.storageService.put(objectKey, buffer, contentType);
     } catch (error) {
       this.logger.error('Failed to save file', error);
       throw new BadRequestException({
@@ -97,17 +77,11 @@ export class MediaService implements OnModuleInit {
   }
 
   private async deleteFile(objectKey: string): Promise<void> {
-    const filePath = join(process.cwd(), this.uploadDir, objectKey);
-    try {
-      await fs.unlink(filePath);
-    } catch (error) {
-      this.logger.warn(`Failed to delete file ${objectKey}`, error);
-      // Don't throw error if file deletion fails
-    }
+    await this.storageService.delete(objectKey);
   }
 
   private getPublicUrl(objectKey: string): string {
-    return `${this.baseUrl}/${this.uploadDir}/${objectKey}`;
+    return this.storageService.getPublicUrl(objectKey);
   }
 
   async uploadProductMedia(
@@ -137,7 +111,7 @@ export class MediaService implements OnModuleInit {
 
     try {
       // Save file to disk
-      await this.saveFile(objectKey, file.buffer);
+      await this.saveFile(objectKey, file.buffer, file.mimetype);
 
       // Get current max sort order for product
       const currentMedia = await this.databaseService

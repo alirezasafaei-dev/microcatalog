@@ -1,5 +1,18 @@
-// path: backend/src/modules/auth/dto/session-response.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
+
+export class UserInfoDto {
+  @ApiProperty({ description: 'User ID' })
+  id: string;
+
+  @ApiProperty({ description: 'User phone number' })
+  phone: string;
+
+  @ApiProperty({ description: 'User display name', required: false })
+  displayName?: string;
+
+  @ApiProperty({ description: 'Platform role (none, super_admin, support)' })
+  platformRole: string;
+}
 
 export class MerchantInfoDto {
   @ApiProperty({ description: 'Merchant ID' })
@@ -22,6 +35,14 @@ export class MerchantInfoDto {
 
   @ApiProperty({ description: 'Account creation timestamp' })
   createdAt: string;
+
+  @ApiProperty({ description: 'Whether merchant completed onboarding wizard' })
+  onboardingCompleted: boolean;
+}
+
+export class MembershipInfoDto {
+  @ApiProperty({ description: 'Membership role (owner, editor, viewer)' })
+  role: string;
 }
 
 export class SessionResponseDto {
@@ -31,6 +52,12 @@ export class SessionResponseDto {
   @ApiProperty({ description: 'Session expiration timestamp' })
   expiresAt: string;
 
-  @ApiProperty({ description: 'Merchant information' })
+  @ApiProperty({ description: 'Authenticated user' })
+  user: UserInfoDto;
+
+  @ApiProperty({ description: 'Active merchant (tenant)' })
   merchant: MerchantInfoDto;
+
+  @ApiProperty({ description: 'User membership in active merchant' })
+  membership: MembershipInfoDto;
 }

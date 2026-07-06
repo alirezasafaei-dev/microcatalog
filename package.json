@@ -23,6 +23,8 @@
     "test": "pnpm -r test",
     "type-check": "pnpm -r type-check",
     "db:seed": "pnpm --filter @microcatalog/backend db:seed",
+    "deploy:production": "bash ops/deploy/push-and-deploy.sh --env production",
+    "deploy:smoke": "bash ops/deploy/smoke-test.sh",
     "clean": "pnpm -r clean && rm -rf node_modules"
   },
   "devDependencies": {

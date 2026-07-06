@@ -11,6 +11,10 @@ import { MerchantModule } from './modules/merchant/merchant.module';
 import { ProductModule } from './modules/product/product.module';
 import { CategoryModule } from './modules/category/category.module';
 import { MediaModule } from './modules/media/media.module';
+import { BillingModule } from './modules/billing/billing.module';
+import { PlatformModule } from './modules/platform/platform.module';
+import { TeamModule } from './modules/team/team.module';
+import { StorageService } from './shared/services/storage/storage.service';
 
 @Module({
   imports: [
@@ -39,6 +43,9 @@ import { MediaModule } from './modules/media/media.module';
     ProductModule,
     CategoryModule,
     MediaModule,
+    BillingModule,
+    PlatformModule,
+    TeamModule,
   ],
   controllers: [],
   providers: [
@@ -46,6 +53,7 @@ import { MediaModule } from './modules/media/media.module';
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
     },
+    StorageService,
   ],
 })
 export class AppModule {}

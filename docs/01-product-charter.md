@@ -21,13 +21,16 @@ Micro Catalog Platform
 
 ## Product Goal
 
-ساخت ساده‌ترین و قابل‌اتکاترین storefront برای SMBها با تمرکز روی:
+ساخت ساده‌ترین و قابل‌اتکاترین **SaaS storefront** برای SMBهای ایرانی با تمرکز روی:
 
-- سرعت راه‌اندازی
+- سرعت راه‌اندازی (< 10 دقیقه)
 - سادگی استفاده
 - پایداری
 - عملکرد مناسب روی موبایل
 - هزینه عملیاتی پایین
+- monetization از طریق Freemium + اشتراک ماهانه (زرین‌پال)
+
+**Roadmap:** [`ROADMAP-FULL.md`](ROADMAP-FULL.md)
 
 ---
 
@@ -70,16 +73,20 @@ Micro Catalog Platform
 - mobile responsive UI
 - Persian + RTL support
 
-### Excluded
+### Excluded (MVP — unchanged)
 - cart
-- checkout
-- payment
+- checkout (مشتری نهایی)
 - order lifecycle
 - inventory sync
 - coupon/discount engine
-- marketplace search
 - chat system
-- analytics advanced
+
+### SaaS Scope (Phase 9–12 — new)
+- Freemium plans و usage limits
+- اشتراک ماهانه با زرین‌پال
+- signup/onboarding و pricing page
+- platform admin برای مدیریت tenants
+- marketplace search (پیاده‌سازی شده در `/search`)
 
 ---
 
@@ -87,6 +94,11 @@ Micro Catalog Platform
 
 ### Activation
 - merchant بتواند در کمتر از 10 دقیقه storefront خود را بسازد
+
+### SaaS (پس از launch)
+- free-to-paid conversion قابل ردیابی
+- MRR و churn قابل گزارش‌گیری
+- پلن Free با limits enforce شده
 
 ### Performance
 - storefront روی موبایل و اینترنت متوسط سریع لود شود

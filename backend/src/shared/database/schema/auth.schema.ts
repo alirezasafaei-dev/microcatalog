@@ -1,5 +1,6 @@
 import { index, integer, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { merchants } from './merchants.schema';
+import { users } from './users.schema';
 
 export const otpChallenges = pgTable(
   'otp_challenges',
@@ -25,6 +26,9 @@ export const sessions = pgTable(
   'sessions',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     merchantId: uuid('merchant_id')
       .notNull()
       .references(() => merchants.id, { onDelete: 'cascade' }),
@@ -38,6 +42,7 @@ export const sessions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
+    userIdx: index('sessions_user_id_idx').on(table.userId),
     merchantIdx: index('sessions_merchant_id_idx').on(table.merchantId),
     expiresAtIdx: index('sessions_expires_at_idx').on(table.expiresAt),
     tokenPrefixIdx: index('sessions_token_prefix_idx').on(table.tokenPrefix),

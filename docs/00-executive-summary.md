@@ -2,7 +2,9 @@
 
 ## Purpose
 
-این پروژه یک **mobile-first micro-catalog platform** برای کسب‌وکارهای کوچک است که به آن‌ها اجازه می‌دهد بدون پیچیدگی marketplace یا ecommerce enterprise، یک ویترین آنلاین سبک، سریع و قابل‌اتکا داشته باشند.
+این پروژه یک **mobile-first micro-catalog SaaS platform** برای کسب‌وکارهای کوچک ایرانی است که به آن‌ها اجازه می‌دهد بدون پیچیدگی ecommerce enterprise، یک ویترین آنلاین سبک، سریع و قابل‌اتکا داشته باشند — با مدل Freemium و پرداخت اشتراک از طریق زرین‌پال.
+
+**Roadmap:** [`ROADMAP-FULL.md`](ROADMAP-FULL.md) — فاز فعلی: تبدیل از catalog MVP به SaaS (Phase 9–12).
 
 هدف این پروژه ارائه یک محصول production-grade است که:
 
@@ -31,14 +33,14 @@
 
 این پروژه در فاز فعلی شامل موارد زیر نیست:
 
-- marketplace
-- cart
-- online payment
-- order management
+- cart و checkout برای مشتری نهایی
+- order management کامل
 - ERP/inventory پیچیده
 - recommendation engine
 - plugin ecosystem
 - multi-service distributed architecture
+
+**تغییر نسبت به نسخه قبل:** marketplace جستجو (`/search`) و پرداخت اشتراک SaaS (زرین‌پال) اکنون **در scope** هستند — جزئیات در `ROADMAP-FULL.md`.
 
 ---
 

@@ -27,7 +27,7 @@ import { CategoryListQueryDto } from './dto/category-list-query.dto';
 import { CategoryResponseDto } from './dto/category-response.dto';
 import { BaseResponseDto } from '../../shared/dto/base-response.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
+import { MerchantMemberGuard } from '../auth/guards/merchant-member.guard';
 
 @ApiTags('Categories')
 @Controller('')
@@ -76,7 +76,7 @@ export class CategoryController {
   // ==================== ADMIN ENDPOINTS ====================
 
   @Get('admin/categories')
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, MerchantMemberGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List all categories (admin)' })
   @ApiResponse({
@@ -101,7 +101,7 @@ export class CategoryController {
   }
 
   @Post('admin/categories')
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, MerchantMemberGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create new category (admin)' })
   @ApiResponse({
@@ -119,7 +119,7 @@ export class CategoryController {
   }
 
   @Patch('admin/categories/:id')
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, MerchantMemberGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update category (admin)' })
   @ApiResponse({
@@ -139,7 +139,7 @@ export class CategoryController {
   }
 
   @Get('admin/categories/:id')
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, MerchantMemberGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get category by ID (admin)' })
   @ApiResponse({
@@ -158,7 +158,7 @@ export class CategoryController {
   }
 
   @Delete('admin/categories/:id')
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, MerchantMemberGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete category (admin)' })
   @ApiResponse({

@@ -38,12 +38,21 @@ async function seed(): Promise<void> {
   await db.execute(sql`TRUNCATE TABLE ${sql.identifier('sessions')} CASCADE;`);
   await db.execute(sql`TRUNCATE TABLE ${sql.identifier('otp_challenges')} CASCADE;`);
   await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchant_settings')} CASCADE;`);
+  await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchant_members')} CASCADE;`);
   await db.execute(sql`TRUNCATE TABLE ${sql.identifier('merchants')} CASCADE;`);
   await db.execute(sql`TRUNCATE TABLE ${sql.identifier('users')} CASCADE;`);
 
-  // Create demo merchant
+  const userId = crypto.randomUUID();
   const merchantId = crypto.randomUUID();
   const otpHash = await PasswordUtil.hash('123456');
+
+  await db.insert(schema.users).values({
+    id: userId,
+    phone: DEMO_PHONE,
+    displayName: 'مدیر فروشگاه نمونه',
+    platformRole: 'super_admin',
+    isActive: true,
+  });
 
   await db.insert(schema.merchants).values({
     id: merchantId,
@@ -51,9 +60,14 @@ async function seed(): Promise<void> {
     displayName: 'فروشگاه نمونه',
     slug: DEMO_MERCHANT_SLUG,
     bio: 'فروشگاه نمونه برای تست کاتالوگ محصولات',
-    role: 'admin',
     status: 'active',
     isActive: true,
+  });
+
+  await db.insert(schema.merchantMembers).values({
+    userId,
+    merchantId,
+    role: 'owner',
   });
 
   await db.insert(schema.merchantSettings).values({

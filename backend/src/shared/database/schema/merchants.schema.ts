@@ -10,7 +10,6 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export const merchantStatus = pgEnum('merchant_status', ['active', 'suspended']);
-export const merchantRole = pgEnum('merchant_role', ['admin', 'merchant']);
 
 export const merchants = pgTable(
   'merchants',
@@ -20,9 +19,9 @@ export const merchants = pgTable(
     displayName: varchar('display_name', { length: 120 }).notNull(),
     slug: varchar('slug', { length: 120 }).notNull().unique(),
     bio: text('bio'),
-    role: merchantRole('role').notNull().default('merchant'),
     status: merchantStatus('status').notNull().default('active'),
     isActive: boolean('is_active').notNull().default(true),
+    onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

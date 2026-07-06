@@ -31,13 +31,13 @@ import {
   MediaDeleteResponseDto,
 } from './dto/media-response.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
+import { MerchantMemberGuard } from '../auth/guards/merchant-member.guard';
 import { BaseResponseDto } from '../../shared/dto/base-response.dto';
 
 @ApiTags('Admin Media')
 @ApiBearerAuth()
 @Controller('admin/products/:id/media')
-@UseGuards(AuthGuard, AdminGuard)
+@UseGuards(AuthGuard, MerchantMemberGuard)
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 

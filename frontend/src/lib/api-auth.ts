@@ -16,9 +16,11 @@ function isRetryable(status: number): boolean {
 
 function handleAuthRedirect() {
   removeToken();
-  if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin/login')) {
-    window.location.href = '/admin/login';
-  }
+  if (typeof window === 'undefined') return;
+  const path = window.location.pathname;
+  if (path.startsWith('/admin/login')) return;
+  const redirect = path.startsWith('/platform') ? '/admin/login?redirect=' + encodeURIComponent(path) : '/admin/login';
+  window.location.href = redirect;
 }
 
 export async function fetchAuthApi<T>(

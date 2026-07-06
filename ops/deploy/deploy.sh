@@ -95,13 +95,21 @@ BASE_URL="https://${BASE_DOMAIN}"
 CORS_ORIGIN="https://${BASE_DOMAIN}"
 FRONTEND_URL="https://${BASE_DOMAIN}"
 NEXT_PUBLIC_API_URL="https://${BASE_DOMAIN}/api/v1"
-export BASE_URL CORS_ORIGIN FRONTEND_URL NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_BASE_DOMAIN="${BASE_DOMAIN}"
+export BASE_URL CORS_ORIGIN FRONTEND_URL NEXT_PUBLIC_API_URL NEXT_PUBLIC_BASE_DOMAIN
 
-# Generate nginx config from template
+# Generate nginx config from templates
 NGINX_TEMPLATE="$RELEASE_DIR/ops/nginx/microcatalog.conf"
+NGINX_WILDCARD="$RELEASE_DIR/ops/nginx/microcatalog-wildcard.conf"
 if [[ -f "$NGINX_TEMPLATE" ]]; then
   sed -e "s|__BASE_DOMAIN__|${BASE_DOMAIN}|g" "$NGINX_TEMPLATE" > /tmp/microcatalog_nginx.conf
   sudo cp /tmp/microcatalog_nginx.conf /etc/nginx/sites-available/microcatalog.conf
+  if [[ -f "$NGINX_WILDCARD" ]]; then
+    sed -e "s|__BASE_DOMAIN__|${BASE_DOMAIN}|g" "$NGINX_WILDCARD" > /tmp/microcatalog_wildcard.conf
+    sudo cp /tmp/microcatalog_wildcard.conf /etc/nginx/sites-available/microcatalog-wildcard.conf
+    sudo ln -sf /etc/nginx/sites-available/microcatalog-wildcard.conf /etc/nginx/sites-enabled/microcatalog-wildcard.conf 2>/dev/null || true
+  fi
+  sudo ln -sf /etc/nginx/sites-available/microcatalog.conf /etc/nginx/sites-enabled/microcatalog.conf 2>/dev/null || true
   sudo nginx -t && sudo systemctl reload nginx
   echo "[deploy] nginx config updated for domain: $BASE_DOMAIN"
 fi
@@ -160,7 +168,9 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         HOSTNAME: '127.0.0.1',
-        PORT: '$FRONTEND_PORT'
+        PORT: '$FRONTEND_PORT',
+        NEXT_PUBLIC_API_URL: 'https://${BASE_DOMAIN}/api/v1',
+        NEXT_PUBLIC_BASE_DOMAIN: '${BASE_DOMAIN}'
       },
       max_restarts: 10,
       restart_delay: 3000,

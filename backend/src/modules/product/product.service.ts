@@ -28,6 +28,7 @@ import {
 import { PaginationMetaDto } from '../../shared/dto/pagination.dto';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { AuditService, AuditEventType, EntityType } from '../../shared/services/audit.service';
+import { BillingService } from '../billing/billing.service';
 
 @Injectable()
 export class ProductService {
@@ -37,6 +38,7 @@ export class ProductService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly auditService: AuditService,
+    private readonly billingService: BillingService,
     private readonly configService: ConfigService,
   ) {
     const baseDomain = this.configService.get<string>('BASE_DOMAIN');
@@ -49,6 +51,8 @@ export class ProductService {
     merchantId: string,
     createProductDto: CreateProductDto,
   ): Promise<ProductResponseDto> {
+    await this.billingService.assertCanCreateProduct(merchantId);
+
     const db = this.databaseService.getDb();
 
     // Check slug uniqueness

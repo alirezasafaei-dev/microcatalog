@@ -1,5 +1,15 @@
 // path: backend/src/modules/auth/auth.controller.ts
-import { Controller, Post, Body, Req, Headers, Get, UseGuards, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Req,
+  Headers,
+  Get,
+  UseGuards,
+  Delete,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { OtpRequestDto } from './dto/otp-request.dto';
@@ -74,9 +84,15 @@ export class AuthController {
     description: 'Unauthorized - invalid or expired session',
   })
   async getSession(@Req() req: Request): Promise<BaseResponseDto<SessionResponseDto>> {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    const merchantData = (req as unknown as { merchant: SessionResponseDto }).merchant;
-    return new BaseResponseDto(merchantData);
+    const token = (req as unknown as { token: string }).token;
+    const session = await this.authService.getSessionFromToken(token);
+    if (!session) {
+      throw new UnauthorizedException({
+        code: 'AUTH_TOKEN_INVALID',
+        message: 'Invalid or expired authentication token',
+      });
+    }
+    return new BaseResponseDto(session);
   }
 
   @Delete('session')

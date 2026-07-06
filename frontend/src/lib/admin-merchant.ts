@@ -6,7 +6,7 @@ export interface MerchantProfile {
   displayName: string;
   slug: string;
   bio?: string;
-  role: string;
+  membershipRole: string;
   status: string;
   isActive: boolean;
   createdAt: string;

@@ -16,8 +16,8 @@ export class MerchantProfileResponseDto {
   @ApiProperty({ required: false })
   bio?: string;
 
-  @ApiProperty()
-  role: string;
+  @ApiProperty({ description: 'Membership role in this merchant (owner, editor, viewer)' })
+  membershipRole: string;
 
   @ApiProperty()
   status: string;

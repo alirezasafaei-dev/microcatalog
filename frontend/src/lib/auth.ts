@@ -7,6 +7,12 @@ const COOKIE_NAME = 'mc_session';
 interface SessionResponse {
   token: string;
   expiresAt: string;
+  user: {
+    id: string;
+    phone: string;
+    displayName?: string;
+    platformRole: string;
+  };
   merchant: {
     id: string;
     phone: string;
@@ -15,6 +21,10 @@ interface SessionResponse {
     bio?: string;
     status: string;
     createdAt: string;
+    onboardingCompleted: boolean;
+  };
+  membership: {
+    role: string;
   };
 }
 
@@ -93,4 +103,43 @@ export function removeToken(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TOKEN_EXPIRY_KEY);
   deleteCookie(COOKIE_NAME);
+}
+
+export function setSessionToken(token: string, expiresAt: string): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(TOKEN_EXPIRY_KEY, expiresAt);
+  setCookie(COOKIE_NAME, token, expiresAt);
+}
+
+export interface SessionInfo {
+  user: {
+    id: string;
+    phone: string;
+    displayName?: string;
+    platformRole: string;
+  };
+  merchant: {
+    id: string;
+    displayName: string;
+    slug: string;
+    status: string;
+  };
+  membership: {
+    role: string;
+  };
+}
+
+export async function getSession(): Promise<SessionInfo> {
+  const token = getToken();
+  if (!token) {
+    throw new Error('Not authenticated');
+  }
+  return fetchApi<SessionInfo>('/auth/session', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function isPlatformAdmin(platformRole: string): boolean {
+  return platformRole === 'super_admin' || platformRole === 'support';
 }

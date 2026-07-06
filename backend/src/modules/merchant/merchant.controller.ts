@@ -1,8 +1,9 @@
-import { Controller, Get, Patch, Body, UseGuards, Req, Param } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, UseGuards, Req, Param } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { MerchantService } from './merchant.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { CompleteOnboardingDto } from './dto/complete-onboarding.dto';
 import {
   MerchantProfileResponseDto,
   MerchantSettingsResponseDto,
@@ -10,14 +11,33 @@ import {
 } from './dto/merchant-response.dto';
 import { BaseResponseDto } from '../../shared/dto/base-response.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
+import { MerchantMemberGuard } from '../auth/guards/merchant-member.guard';
 
 @ApiTags('Admin Merchant')
 @ApiBearerAuth()
 @Controller('admin/merchant')
-@UseGuards(AuthGuard, AdminGuard)
+@UseGuards(AuthGuard, MerchantMemberGuard)
 export class MerchantController {
   constructor(private readonly merchantService: MerchantService) {}
+
+  @Get('onboarding')
+  @ApiOperation({ summary: 'Get onboarding status' })
+  async getOnboardingStatus(@Req() req: Request): Promise<BaseResponseDto<unknown>> {
+    const merchantId = (req as any).merchantId;
+    const status = await this.merchantService.getOnboardingStatus(merchantId);
+    return new BaseResponseDto(status);
+  }
+
+  @Post('onboarding')
+  @ApiOperation({ summary: 'Complete merchant onboarding wizard' })
+  async completeOnboarding(
+    @Body() dto: CompleteOnboardingDto,
+    @Req() req: Request,
+  ): Promise<BaseResponseDto<unknown>> {
+    const merchantId = (req as any).merchantId;
+    const result = await this.merchantService.completeOnboarding(merchantId, dto);
+    return new BaseResponseDto(result);
+  }
 
   @Get('profile')
   @ApiOperation({ summary: 'Get merchant profile' })
@@ -25,7 +45,8 @@ export class MerchantController {
   async getProfile(@Req() req: Request): Promise<BaseResponseDto<MerchantProfileResponseDto>> {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const merchantId = (req as any).merchantId;
-    const profile = await this.merchantService.getProfile(merchantId);
+    const membershipRole = (req as any).membership?.role ?? 'owner';
+    const profile = await this.merchantService.getProfile(merchantId, membershipRole);
     return new BaseResponseDto(profile);
   }
 

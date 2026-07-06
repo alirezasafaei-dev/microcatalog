@@ -5,11 +5,12 @@ import { MediaService } from './media.service';
 import { DatabaseModule } from '../../shared/database/database.module';
 import { AuthModule } from '../auth/auth.module';
 import { AuditService } from '../../shared/services/audit.service';
+import { StorageService } from '../../shared/services/storage/storage.service';
 
 @Module({
   imports: [DatabaseModule, AuthModule],
   controllers: [MediaController],
-  providers: [MediaService, AuditService],
+  providers: [MediaService, AuditService, StorageService],
   exports: [MediaService],
 })
 export class MediaModule {}
