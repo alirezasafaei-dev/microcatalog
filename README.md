@@ -1,183 +1,179 @@
-# MicroCatalog
-
 <p align="center">
-  <img src="./assets/repo-preview.svg" alt="MicroCatalog preview" width="100%" />
+  <img src="./assets/repo-preview.svg" alt="MicroCatalog" width="100%" />
 </p>
 
-Practical catalog platform concept for sellers who need a lightweight digital storefront under constrained online conditions.
+<h3 align="center">Lightweight Digital Storefront for Iranian Small Sellers</h3>
 
-## What This Project Is
+<p align="center">
+  A practical catalog platform that helps small sellers, offline businesses, and social-channel-dependent merchants present products clearly — without the complexity of a full ecommerce stack.
+</p>
 
-`microcatalog` is a product direction for small sellers, offline businesses, and social-channel-dependent merchants who need a simple catalog presence without the complexity of a full ecommerce stack.
+<p align="center">
+  <a href="https://github.com/alirezasafaei-dev/microcatalog/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/language-TypeScript-3178C6.svg" alt="TypeScript" /></a>
+  <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/package%20manager-pnpm-F69220.svg" alt="pnpm" /></a>
+  <a href="https://nestjs.com/"><img src="https://img.shields.io/badge/backend-NestJS-E0234E.svg" alt="NestJS" /></a>
+  <a href="https://nextjs.org/"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;"><circle cx="12" cy="12" r="12" fill="black"/><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.15 12.67L12.67 12l3.48-2.67v5.34zM8 8h1.5v8H8V8z" fill="white"/></svg> Next.js</a>
+  <a href="https://orm.drizzle.team/"><img src="https://img.shields.io/badge/ORM-Drizzle-C5F74F.svg" alt="Drizzle ORM" /></a>
+  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/database-PostgreSQL-4169E1.svg" alt="PostgreSQL" /></a>
+  <a href="https://redis.io/"><img src="https://img.shields.io/badge/cache-Redis-DC382D.svg" alt="Redis" /></a>
+</p>
 
-The goal is not to build a bloated marketplace.
+---
 
-The goal is to build a focused system that helps sellers:
+## Why MicroCatalog
 
-- present products clearly
-- share a reliable catalog link
-- operate with limited channel access
-- move quickly from inquiry to sale
+In constrained markets, many sellers cannot rely on stable access to platforms like Instagram or Telegram. Existing ecommerce solutions are bloated, expensive, or poorly suited for the Iranian online environment.
 
-## Why This Matters
+MicroCatalog fills the gap with:
 
-In constrained markets, many sellers cannot rely on stable access to platforms like Instagram or Telegram.
+- **Simple independent catalog presence** — share a reliable link, not a DM
+- **Low-friction product management** — get products online fast
+- **Mobile-first usability** — works where users actually browse
+- **Lightweight footprint** — deploy on modest infrastructure
 
-That creates a practical need for:
+## Features
 
-- simple independent catalog presence
-- low-friction product management
-- fast deployment
-- strong mobile usability
+- **Product Catalog** — Browse, filter, and search products with clean presentation
+- **Product Management** — Seller dashboard for adding, editing, and organizing products
+- **Category Organization** — Group products for easy discovery
+- **Health Endpoints** — Liveness and readiness checks for production monitoring
+- **Docker Compose** — One-command infrastructure: PostgreSQL + Redis + app services
+- **API Documentation** — Swagger/OpenAPI for backend endpoints
+- **Security Hardened** — Helmet, CORS, rate limiting, input validation
+- **Mobile-First UI** — Responsive design built for smartphones
 
-This repository exists as the foundation for that opportunity.
+## Tech Stack
 
-## Product Direction
-
-This project is positioned as:
-
-- a monetizable MVP path
-- a lightweight storefront alternative
-- a system for quick product discovery and simple inquiry flow
+| Layer | Technology |
+|---|---|
+| **Backend** | [NestJS](https://nestjs.com/) 10 — modular, DI-heavy Node.js framework |
+| **Frontend** | [Next.js](https://nextjs.org/) 16 — App Router, React 18, Tailwind CSS |
+| **ORM** | [Drizzle ORM](https://orm.drizzle.team/) — type-safe, lightweight PostgreSQL client |
+| **Database** | [PostgreSQL](https://www.postgresql.org/) 16 (via `postgres:16-alpine`) |
+| **Cache** | [Redis](https://redis.io/) 7 (via `redis:7-alpine`) |
+| **Validation** | class-validator + class-transformer (backend), Zod-ready (frontend) |
+| **Auth** | JWT-based with bcrypt password hashing |
+| **File Storage** | AWS S3-compatible (via `@aws-sdk/client-s3`) |
+| **Logging** | Winston structured logging (via nest-winston) |
+| **Docs** | Swagger/OpenAPI (`@nestjs/swagger`) |
+| **Language** | TypeScript 5.9 — strict mode throughout |
+| **Package Manager** | pnpm 9 — fast, disk-efficient monorepo |
 
 ## Architecture
 
-- backend: NestJS
-- frontend: Next.js
-- database: PostgreSQL
-- ORM: Drizzle
-- cache: Redis
-- package manager: pnpm
+```
+microcatalog/
+├── backend/          # NestJS API — modular monolith
+│   ├── src/
+│   │   ├── modules/  # Feature modules (auth, product, catalog, ...)
+│   │   ├── shared/   # Database, pipes, filters, interceptors
+│   │   └── main.ts   # Bootstrap
+│   ├── drizzle.config.ts
+│   └── Dockerfile
+├── frontend/         # Next.js 16 — App Router
+│   ├── src/app/      # Route groups + pages
+│   ├── src/components/
+│   └── Dockerfile
+├── docker-compose.yml # PostgreSQL + Redis + backend + frontend
+├── ops/              # Deployment scripts
+├── docs/             # Architecture, roadmap, environment specs
+└── pnpm-workspace.yaml
+```
 
-## Repository State
+### Data Flow
 
-The current repository is at the foundation stage:
-
-- base monorepo structure exists
-- architecture direction is defined
-- backend quality baseline passes locally
-- initial Drizzle migration exists for MVP core entities
-- health endpoints exist for liveness and readiness
-- roadmap and commercialization potential are clear
-- product features such as auth, product management, and public catalog are still pending
+```
+Client (mobile/web)
+    ↕ HTTP/JSON
+NestJS API (backend:3000)
+    ↕ Drizzle ORM
+PostgreSQL ─── Redis (cache)
+```
 
 ## Quick Start
 
 ### Prerequisites
 
-- Node.js 20+
-- `pnpm`
-- Docker and Docker Compose for the current local setup
+- Node.js ≥ 20
+- pnpm ≥ 9 (`npm i -g pnpm`)
+- Docker & Docker Compose
 
-### Install
+### Setup
 
 ```bash
+# 1. Clone & install
+git clone https://github.com/alirezasafaei-dev/microcatalog.git
+cd microcatalog
 pnpm install
-```
 
-### Environment
-
-```bash
+# 2. Configure environment
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
+
+# 3. Start infrastructure (PostgreSQL + Redis)
+docker compose up -d
+
+# 4. Run database migrations
+pnpm --filter @microcatalog/backend db:migrate
+
+# 5. Start development servers
+pnpm dev:backend   # http://localhost:3000
+pnpm dev:frontend  # http://localhost:3001
 ```
 
-Update the environment files with working values.
-
-### Start all services
-
-```bash
-docker-compose up -d
-```
-
-### Run app services manually
-
-```bash
-pnpm dev:backend
-pnpm dev:frontend
-```
-
-## Main Scripts
-
-```bash
-pnpm dev
-pnpm build
-pnpm start
-pnpm lint
-pnpm test
-pnpm format:check
-```
-
-Focused scripts:
-
-```bash
-pnpm dev:backend
-pnpm dev:frontend
-pnpm build:backend
-pnpm build:frontend
-```
-
-Current verified checks:
-
-```bash
-pnpm --filter @microcatalog/backend type-check
-pnpm --filter @microcatalog/backend lint
-pnpm --filter @microcatalog/backend test -- --runInBand
-pnpm --filter @microcatalog/backend build
-pnpm --filter frontend lint
-pnpm --filter frontend build
-```
-
+> **One-command full stack:** `docker compose up -d` starts all four services (postgres, redis, backend, frontend).
 
 ## Quality Gates
 
-Run these commands before opening a PR. They match the current workspace names and package scripts.
+| Check | Command |
+|---|---|
+| Install | `pnpm install` |
+| Lint all | `pnpm lint` |
+| Type-check all | `pnpm type-check` |
+| Test all | `pnpm test` |
+| Build all | `pnpm build` |
+| Format check | `pnpm format:check` |
+| Backend type-check | `pnpm --filter @microcatalog/backend type-check` |
+| Backend lint | `pnpm --filter @microcatalog/backend lint` |
+| Backend test | `pnpm --filter @microcatalog/backend test -- --runInBand` |
+| Backend build | `pnpm --filter @microcatalog/backend build` |
+| Frontend lint | `pnpm --filter frontend lint` |
+| Frontend test | `pnpm --filter frontend test` |
+| Frontend build | `pnpm --filter frontend build` |
 
-| Scope | Purpose | Command |
-|---|---|---|
-| Root | Install all workspace dependencies | `pnpm install` |
-| Root | Lint all workspaces | `pnpm lint` |
-| Root | Run all workspace tests | `pnpm test` |
-| Root | Build all workspaces | `pnpm build` |
-| Root | Check repository formatting | `pnpm format:check` |
-| Backend | Type-check backend only | `pnpm --filter @microcatalog/backend type-check` |
-| Backend | Lint backend only | `pnpm --filter @microcatalog/backend lint` |
-| Backend | Test backend only | `pnpm --filter @microcatalog/backend test -- --runInBand` |
-| Backend | Build backend only | `pnpm --filter @microcatalog/backend build` |
-| Frontend | Lint frontend only | `pnpm --filter frontend lint` |
-| Frontend | Test frontend only | `pnpm --filter frontend test` |
-| Frontend | Build frontend only | `pnpm --filter frontend build` |
+## Scripts
 
-Database migration verification from a clean PostgreSQL database should use the backend environment contract from `docs/13-env-spec.md`, then run `pnpm --filter @microcatalog/backend db:migrate`.
+```bash
+pnpm dev              # Run both apps in parallel (development)
+pnpm build            # Build both apps
+pnpm start            # Start built apps in parallel
+pnpm test             # Run all workspace tests
+pnpm lint             # Lint all workspaces
+pnpm format           # Format code with Prettier
+pnpm type-check       # TypeScript checking across workspaces
+pnpm db:seed          # Seed database with sample data
+pnpm clean            # Remove all build artifacts and node_modules
+```
 
-## Project Role in Portfolio
+## Deployment
 
-This repository shows:
+```bash
+# Standard VPS deployment
+pnpm deploy:production
 
-- product selection discipline around a realistic market problem
-- monorepo planning for a commercial web application
-- practical thinking for sellers in unstable platform ecosystems
-- the early systems design behind a potentially revenue-generating product
+# Smoke test after deploy
+pnpm deploy:smoke
+```
 
-## Ideal Use Case
+See [`ops/deploy/`](./ops/deploy/) and [`docs/`](./docs/) for detailed deployment guides.
 
-`microcatalog` is best suited for:
+## Contributing
 
-- local sellers who need a simple online catalog
-- shops that want a fallback to unstable social channels
-- businesses that need a quick mobile-friendly showcase
-- operators who want something lighter than a full store builder
+Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for commit conventions, code review guidelines, and testing requirements. All contributions must pass the quality gates listed above.
 
-## Next Expected Evolution
+**Commit convention:** [Conventional Commits](https://www.conventionalcommits.org/) — `feat(scope): message`, `fix(scope): message`, etc.
 
-The most realistic next step for this project is a very small MVP with:
+## License
 
-- seller profile
-- product list
-- category filtering
-- simple inquiry or contact flow
-- mobile-first product presentation
-
-## Positioning
-
-If you are evaluating product ideas that can work in constrained digital environments, `microcatalog` represents a focused, commercially practical direction rather than an overbuilt platform from day one.
+[MIT](./LICENSE) © 2026 [Alireza Safaei](https://github.com/alirezasafaei-dev)
