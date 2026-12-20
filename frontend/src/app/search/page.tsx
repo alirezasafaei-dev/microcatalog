@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { getProducts } from '@/lib/products';
 import ProductGrid from '@/components/ProductGrid';
 import Pagination from '@/components/Pagination';

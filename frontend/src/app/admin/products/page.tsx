@@ -299,7 +299,7 @@ export default function AdminProductsPage() {
                     <td className="px-4 py-3 text-gray-900 font-medium">{product.title}</td>
                     <td className="px-4 py-3 text-gray-600">{product.category?.name ?? '-'}</td>
                     <td className="px-4 py-3 text-gray-900">
-                      {formatPrice(product.priceAmount)} {product.priceCurrency}
+                      {product.priceAmount > 0 ? `${formatPrice(product.priceAmount)} ${product.priceCurrency === 'IRR' ? 'ریال' : product.priceCurrency}` : 'قیمت ثبت نشده'}
                     </td>
                     <td className="px-4 py-3 text-gray-500 hidden sm:table-cell">
                       {product.viewCount ?? 0}

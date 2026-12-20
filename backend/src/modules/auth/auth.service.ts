@@ -1,20 +1,12 @@
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  UnauthorizedException,
-  Inject,
-  forwardRef,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { eq, and, gt, isNull, desc } from 'drizzle-orm';
-import { randomBytes, randomInt } from 'crypto';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { eq, and, gt, isNull, desc, sql, lt } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import { authorizedTenant, issueMemberCode } from './member-code';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
   otpChallenges,
   sessions,
   merchants,
-  merchantSettings,
   users,
   merchantMembers,
 } from '../../shared/database/schema';
@@ -23,7 +15,6 @@ import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { SessionResponseDto } from './dto/session-response.dto';
 import { SmsService } from '../../shared/services/sms/sms.service';
 import { BillingService } from '../billing/billing.service';
-import { TeamService } from '../team/team.service';
 import type { Merchant } from '../../shared/database/schema/merchants.schema';
 import type { User } from '../../shared/database/schema/users.schema';
 import type { MerchantMember } from '../../shared/database/schema/membership.schema';
@@ -40,25 +31,14 @@ export interface SessionValidationResult {
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-  private readonly OTP_EXPIRY_MINUTES = 5;
-  private readonly OTP_MAX_ATTEMPTS = 5;
-  private readonly OTP_RESEND_COOLDOWN_SECONDS = 60;
   private readonly SESSION_EXPIRY_HOURS = 24;
   private readonly SESSION_TOKEN_LENGTH = 64;
 
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly configService: ConfigService,
     private readonly smsService: SmsService,
     private readonly billingService: BillingService,
-    @Inject(forwardRef(() => TeamService))
-    private readonly teamService: TeamService,
   ) {}
-
-  private generateOtp(): string {
-    return randomInt(100000, 999999).toString();
-  }
 
   private generateSessionToken(): string {
     return randomBytes(this.SESSION_TOKEN_LENGTH).toString('hex');
@@ -80,43 +60,9 @@ export class AuthService {
   }
 
   async requestOtp(phone: string): Promise<{ success: boolean; message: string }> {
-    this.logger.log(`OTP request for phone: ${phone}`);
-
-    const db = this.databaseService.getDb();
-    const cooldownThreshold = new Date(Date.now() - this.OTP_RESEND_COOLDOWN_SECONDS * 1000);
-
-    const recentChallenges = await db
-      .select()
-      .from(otpChallenges)
-      .where(and(eq(otpChallenges.phone, phone), gt(otpChallenges.createdAt, cooldownThreshold)))
-      .limit(1);
-
-    if (recentChallenges.length > 0) {
-      throw new BadRequestException({
-        code: ErrorCode.OTP_RATE_LIMITED,
-        message: `Please wait ${this.OTP_RESEND_COOLDOWN_SECONDS} seconds before requesting another OTP`,
-      });
-    }
-
-    const otp = this.generateOtp();
-    const otpHash = await PasswordUtil.hash(otp);
-    const expiresAt = new Date(Date.now() + this.OTP_EXPIRY_MINUTES * 60 * 1000);
-
-    await db.insert(otpChallenges).values({
-      phone,
-      otpHash,
-      expiresAt,
-      attemptCount: 0,
-      maxAttempts: this.OTP_MAX_ATTEMPTS,
-    });
-
-    this.logger.log(`OTP generated for phone: ${phone}, expires at: ${expiresAt.toISOString()}`);
-
-    if (this.configService.get('NODE_ENV') === 'development') {
-      this.logger.debug(`[DEV MODE] OTP for ${phone}: ${otp}`);
-    }
-
-    await this.smsService.sendOtp(phone, otp);
+    await issueMemberCode(this.databaseService.getDb(), phone, (recipient, code) =>
+      this.smsService.sendOtp(recipient, code),
+    );
 
     return {
       success: true,
@@ -130,8 +76,6 @@ export class AuthService {
     userAgent?: string,
     ipAddress?: string,
   ): Promise<SessionResponseDto> {
-    this.logger.log(`OTP verification attempt for phone: ${phone}`);
-
     const db = this.databaseService.getDb();
     const now = new Date();
 
@@ -174,12 +118,14 @@ export class AuthService {
     if (!isValid) {
       await db
         .update(otpChallenges)
-        .set({ attemptCount: challenge.attemptCount + 1 })
-        .where(eq(otpChallenges.id, challenge.id));
-
-      this.logger.warn(
-        `Invalid OTP attempt for phone: ${phone}, attempt: ${challenge.attemptCount + 1}`,
-      );
+        .set({ attemptCount: sql`${otpChallenges.attemptCount} + 1` })
+        .where(
+          and(
+            eq(otpChallenges.id, challenge.id),
+            isNull(otpChallenges.consumedAt),
+            lt(otpChallenges.attemptCount, otpChallenges.maxAttempts),
+          ),
+        );
 
       throw new UnauthorizedException({
         code: ErrorCode.OTP_INVALID,
@@ -187,15 +133,29 @@ export class AuthService {
       });
     }
 
-    await db
+    const consumed = await db
       .update(otpChallenges)
       .set({ consumedAt: now })
-      .where(eq(otpChallenges.id, challenge.id));
+      .where(
+        and(
+          eq(otpChallenges.id, challenge.id),
+          isNull(otpChallenges.consumedAt),
+          lt(otpChallenges.attemptCount, otpChallenges.maxAttempts),
+          gt(otpChallenges.expiresAt, new Date()),
+        ),
+      )
+      .returning({ id: otpChallenges.id });
 
-    this.logger.log(`OTP verified successfully for phone: ${phone}`);
+    if (consumed.length === 0) {
+      throw new UnauthorizedException({
+        code: ErrorCode.OTP_EXPIRED,
+        message: 'OTP has expired or does not exist',
+      });
+    }
 
-    const { user, merchant, membership } = await this.findOrCreateTenantForPhone(phone);
+    const { user, merchant, membership } = await authorizedTenant(db, phone);
 
+    await this.billingService.ensureFreeSubscription(merchant.id);
     const sessionToken = this.generateSessionToken();
     const tokenPrefix = this.generateTokenPrefix(sessionToken);
     const tokenHash = await PasswordUtil.hash(sessionToken);
@@ -211,97 +171,7 @@ export class AuthService {
       expiresAt: sessionExpiresAt,
     });
 
-    this.logger.log(`Session created for user ${user.id}, merchant ${merchant.id}`);
-
     return this.buildSessionResponse(sessionToken, sessionExpiresAt, user, merchant, membership);
-  }
-
-  private async findOrCreateTenantForPhone(phone: string): Promise<{
-    user: User;
-    merchant: Merchant;
-    membership: MerchantMember;
-  }> {
-    const db = this.databaseService.getDb();
-
-    let userRows = await db.select().from(users).where(eq(users.phone, phone)).limit(1);
-
-    if (userRows.length === 0) {
-      const userId = crypto.randomUUID();
-      await db.insert(users).values({
-        id: userId,
-        phone,
-        displayName: null,
-        platformRole: 'none',
-        isActive: true,
-      });
-      userRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-      this.logger.log(`Created new user for phone: ${phone}`);
-    }
-
-    const user = userRows[0];
-
-    await this.teamService.acceptPendingInvites(user.id, phone);
-
-    const membershipRows = await db
-      .select({
-        membership: merchantMembers,
-        merchant: merchants,
-      })
-      .from(merchantMembers)
-      .innerJoin(merchants, eq(merchantMembers.merchantId, merchants.id))
-      .where(eq(merchantMembers.userId, user.id));
-
-    if (membershipRows.length > 0) {
-      const preferred =
-        membershipRows.find(
-          (row) => row.membership.role === 'owner' && row.merchant.phone === phone,
-        ) ??
-        membershipRows.find((row) => row.membership.role === 'owner') ??
-        membershipRows[0];
-
-      await this.billingService.ensureFreeSubscription(preferred.merchant.id);
-      return {
-        user,
-        merchant: preferred.merchant,
-        membership: preferred.membership,
-      };
-    }
-
-    const merchantId = crypto.randomUUID();
-    const slug = this.generateSlug(phone);
-
-    await db.insert(merchants).values({
-      id: merchantId,
-      phone,
-      displayName: `فروشگاه ${phone}`,
-      slug,
-      status: 'active',
-      isActive: true,
-    });
-
-    await db.insert(merchantSettings).values({
-      merchantId,
-      theme: 'default',
-    });
-
-    const merchantRows = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
-    this.logger.log(`Auto-registered new merchant for phone: ${phone}`);
-    await this.billingService.ensureFreeSubscription(merchantId);
-
-    const membershipId = crypto.randomUUID();
-    await db.insert(merchantMembers).values({
-      id: membershipId,
-      userId: user.id,
-      merchantId,
-      role: 'owner',
-    });
-    const newMembershipRows = await db
-      .select()
-      .from(merchantMembers)
-      .where(eq(merchantMembers.id, membershipId))
-      .limit(1);
-
-    return { user, merchant: merchantRows[0], membership: newMembershipRows[0] };
   }
 
   private buildSessionResponse(
@@ -334,11 +204,6 @@ export class AuthService {
         role: membership.role,
       },
     };
-  }
-
-  private generateSlug(phone: string): string {
-    const cleanPhone = phone.replace(/\D/g, '');
-    return `merchant-${cleanPhone}`;
   }
 
   async validateSession(token: string): Promise<SessionValidationResult> {
@@ -374,11 +239,7 @@ export class AuthService {
 
       await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, session.id));
 
-      const userRows = await db
-        .select()
-        .from(users)
-        .where(eq(users.id, session.userId))
-        .limit(1);
+      const userRows = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
 
       const merchantRows = await db
         .select()
@@ -386,7 +247,13 @@ export class AuthService {
         .where(eq(merchants.id, session.merchantId))
         .limit(1);
 
-      if (userRows.length === 0 || merchantRows.length === 0) {
+      if (
+        userRows.length === 0 ||
+        merchantRows.length === 0 ||
+        !userRows[0].isActive ||
+        !merchantRows[0].isActive ||
+        merchantRows[0].status !== 'active'
+      ) {
         return invalid;
       }
 
@@ -434,7 +301,6 @@ export class AuthService {
       const isValid = await PasswordUtil.compare(token, session.tokenHash);
       if (isValid) {
         await db.update(sessions).set({ revokedAt: now }).where(eq(sessions.id, session.id));
-        this.logger.log(`Session revoked: ${session.id}`);
         return;
       }
     }

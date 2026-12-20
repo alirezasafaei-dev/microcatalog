@@ -6,7 +6,6 @@ import {
   uploadProductMedia,
   deleteProductMedia,
   reorderProductMedia,
-  getMediaUrl,
   type MediaObject,
 } from '@/lib/admin-media';
 import { showToast } from './Toast';
@@ -198,13 +197,13 @@ export default function MediaUploader({ productId, onMediaChange }: MediaUploade
               className="relative group bg-gray-100 rounded-lg overflow-hidden aspect-square"
             >
               <img
-                src={getMediaUrl(item.objectKey)}
+                src={item.url}
                 alt={`تصویر ${index + 1}`}
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors">
                 <div className="absolute top-1 left-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button
+                  <button type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleMoveUp(index);
@@ -215,7 +214,7 @@ export default function MediaUploader({ productId, onMediaChange }: MediaUploade
                   >
                     ↑
                   </button>
-                  <button
+                  <button type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleMoveDown(index);
@@ -226,7 +225,7 @@ export default function MediaUploader({ productId, onMediaChange }: MediaUploade
                   >
                     ↓
                   </button>
-                  <button
+                  <button type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleDelete(item.id);

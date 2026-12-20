@@ -3,7 +3,9 @@ import request from 'supertest';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '../../shared/database/schema';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { StorageService } from '../../shared/services/storage/storage.service';
+import { contractDatabase } from '../../shared/test-utils/contract-database';
 import { createTestApp } from '../../shared/test-utils';
 import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
 
@@ -16,13 +18,7 @@ describe('Product & Category API Contract', () => {
   let productId: string;
 
   beforeAll(async () => {
-    process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
-    process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
-    const dbPassword = process.env.DB_PASSWORD || 'postgres';
-    const connectionString =
-      process.env.DATABASE_URL ||
-      `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
-    pool = new Pool({ connectionString });
+    pool = new Pool(contractDatabase(process.env));
     const db = drizzle(pool, { schema });
 
     await db.execute(
@@ -57,7 +53,7 @@ describe('Product & Category API Contract', () => {
 
     const verifyRes = await request(app.getHttpServer())
       .post('/api/v1/auth/otp/verify')
-      .send({ phone: '+989120000099', otp: '123456' });
+      .send({ phone: seeded.phone, otp: seeded.otp });
 
     authToken = verifyRes.body.data.token;
     expect(authToken).toBeDefined();
@@ -266,6 +262,10 @@ describe('Product & Category API Contract', () => {
         .expect((res) => {
           expect(res.body.data.slug).toBe('test-phone');
           expect(res.body.data.priceAmount).toBe(100000000);
+          expect(res.body.data.media[0].url).toBe(
+            app.get(StorageService).getPublicUrl('products/test/test.jpg'),
+          );
+          expect(res.body.data.category?.id).toBe(categoryId);
         });
     });
 
@@ -274,10 +274,350 @@ describe('Product & Category API Contract', () => {
         .get('/api/v1/public/products')
         .expect(200)
         .expect((res) => {
-          res.body.data.items.forEach((item: any) => {
+          (res.body.data.items as Array<{ status: string }>).forEach((item) => {
             expect(item.status).toBe('published');
           });
         });
+    });
+
+    it('uses a merchant-scoped URL and returns the matching store product', async () => {
+      const db = drizzle(pool, { schema });
+      const other = await seedMerchantWithAuth(db, {
+        phone: '+989120000098',
+        displayName: 'Other Store',
+        slug: 'other-store',
+      });
+      const [otherProduct] = await db
+        .insert(schema.products)
+        .values({
+          merchantId: other.merchantId,
+          title: 'Other phone',
+          slug: 'test-phone',
+          priceText: '200 IRR',
+          availabilityStatus: 'in_stock',
+          status: 'published',
+          publishedAt: new Date(),
+        })
+        .returning();
+
+      await request(app.getHttpServer())
+        .get('/api/v1/public/stores/test-store/products/test-phone')
+        .expect(200)
+        .expect((res) => {
+          expect(res.body.data.id).toBe(productId);
+          expect(res.body.data.merchantSlug).toBe('test-store');
+          expect(res.body.data).not.toHaveProperty('phone');
+        });
+
+      await request(app.getHttpServer())
+        .get('/api/v1/public/stores/other-store/products/test-phone')
+        .expect(200)
+        .expect((res) => {
+          expect(res.body.data.id).toBe(otherProduct.id);
+        });
+
+      await request(app.getHttpServer()).get('/api/v1/public/products/test-phone').expect(404);
+      await request(app.getHttpServer())
+        .patch(`/api/v1/admin/products/${otherProduct.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ priceAmount: 999 })
+        .expect(404);
+      await request(app.getHttpServer())
+        .post(`/api/v1/admin/products/${otherProduct.id}/media`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .attach('file', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), {
+          filename: 'sample.png',
+          contentType: 'image/png',
+        })
+        .expect(404);
+      await db
+        .update(schema.merchants)
+        .set({ status: 'suspended' })
+        .where(eq(schema.merchants.id, other.merchantId));
+      await request(app.getHttpServer())
+        .get('/api/v1/public/stores/other-store/products/test-phone')
+        .expect(404);
+      await request(app.getHttpServer()).get('/api/v1/public/merchants/other-store').expect(404);
+      const list = await request(app.getHttpServer())
+        .get('/api/v1/public/products')
+        .query({ merchantId: other.merchantId })
+        .expect(200);
+      expect(list.body.data.items).toEqual([]);
+    });
+
+    it('keeps an unavailable product visible while reporting its availability', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/admin/products/${productId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ availabilityStatus: 'out_of_stock' })
+        .expect(200);
+
+      return request(app.getHttpServer())
+        .get('/api/v1/public/stores/test-store/products/test-phone')
+        .expect(200)
+        .expect((res) => {
+          expect(res.body.data.availabilityStatus).toBe('out_of_stock');
+        });
+    });
+
+    it('serves the same correctly priced catalog item after its stock state changes', async () => {
+      const admin = request(app.getHttpServer());
+      await admin
+        .patch(`/api/v1/admin/products/${productId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ priceAmount: 89000 })
+        .expect(200);
+      const detail = await admin
+        .get('/api/v1/public/stores/test-store/products/test-phone')
+        .expect(200);
+      expect(detail.body.data).toMatchObject({
+        id: productId,
+        priceAmount: 89000,
+        priceCurrency: 'IRR',
+        availabilityStatus: 'out_of_stock',
+      });
+      const list = await admin.get('/api/v1/public/products').query({ merchantId }).expect(200);
+      expect(list.body.data.items[0].media[0].url).toBe(
+        app.get(StorageService).getPublicUrl('products/test/test.jpg'),
+      );
+      const panel = await admin
+        .get('/api/v1/admin/products')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(panel.body.data.items[0].availabilityStatus).toBe('out_of_stock');
+      await admin
+        .patch(`/api/v1/admin/products/${productId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ priceAmount: 1e15 })
+        .expect(400);
+    });
+
+    it('keeps the catalog readable and lets an owner repair a legacy price without inventing a payable amount', async () => {
+      const db = drizzle(pool, { schema });
+      const [legacy] = await db
+        .insert(schema.products)
+        .values({
+          merchantId,
+          title: 'قدیمی',
+          slug: 'legacy-price',
+          status: 'published',
+          priceText: 'توافقی',
+        })
+        .returning();
+      try {
+        const response = await request(app.getHttpServer())
+          .get('/api/v1/public/products')
+          .query({ merchantId })
+          .expect(200);
+        expect(response.body.data.items).toHaveLength(2);
+        const owner = await request(app.getHttpServer())
+          .get('/api/v1/admin/products/' + legacy.id)
+          .set('Authorization', 'Bearer ' + authToken)
+          .expect(200);
+        expect(owner.body.data.priceAmount).toBe(0);
+        await request(app.getHttpServer())
+          .patch('/api/v1/admin/products/' + legacy.id)
+          .set('Authorization', 'Bearer ' + authToken)
+          .send({ priceAmount: 44000 })
+          .expect(200);
+        const repaired = await request(app.getHttpServer())
+          .get('/api/v1/public/stores/test-store/products/legacy-price')
+          .expect(200);
+        expect(repaired.body.data.priceAmount).toBe(44000);
+      } finally {
+        await db.delete(schema.products).where(eq(schema.products.id, legacy.id));
+      }
+    });
+
+    it('excludes suspended store categories and never inflates an empty category count', async () => {
+      const db = drizzle(pool, { schema });
+      const [merchant] = await db
+        .select()
+        .from(schema.merchants)
+        .where(eq(schema.merchants.slug, 'other-store'));
+      await db
+        .insert(schema.categories)
+        .values({ merchantId: merchant.id, slug: 'hidden', name: 'Hidden' });
+      const hidden = await request(app.getHttpServer())
+        .get('/api/v1/public/categories')
+        .query({ merchantSlug: 'other-store' })
+        .expect(200);
+      expect(hidden.body.data).toEqual([]);
+      const [empty] = await db
+        .insert(schema.categories)
+        .values({ merchantId, slug: 'empty', name: 'Empty' })
+        .returning();
+      const available = await request(app.getHttpServer())
+        .get('/api/v1/public/categories/empty')
+        .query({ merchantSlug: 'test-store' })
+        .expect(200);
+      expect(available.body.data).toMatchObject({ id: empty.id, productCount: 0 });
+    });
+
+    it('keeps login numbers out of catalog text, category links and public product metadata', async () => {
+      const db = drizzle(pool, { schema });
+      const [shop] = await db
+        .select()
+        .from(schema.merchants)
+        .where(eq(schema.merchants.id, merchantId));
+      const [cat] = await db
+        .insert(schema.categories)
+        .values({
+          merchantId,
+          slug: 'private-' + shop.phone.slice(1),
+          name: 'آزمایشی ' + shop.phone,
+        })
+        .returning();
+      const [item] = await db
+        .insert(schema.products)
+        .values({
+          merchantId,
+          slug: 'private-fields',
+          categoryId: cat.id,
+          title: 'کالا ' + shop.phone,
+          priceText: '500 IRR',
+          summary: '۰۹۱۲۰۰۰۰۰۹۹',
+          description: 'تلفن ' + shop.phone,
+          status: 'published',
+          seo: { metaDescription: shop.phone },
+          attributes: [{ key: 'text', label: 'تماس', value: shop.phone }],
+        })
+        .returning();
+      try {
+        const content = async () => {
+          const api = request(app.getHttpServer());
+          const results = await Promise.all([
+            api.get('/api/v1/public/stores/test-store/products/private-fields').expect(200),
+            api.get('/api/v1/public/products').query({ merchantId }).expect(200),
+            api.get('/api/v1/public/categories').query({ merchantSlug: 'test-store' }).expect(200),
+          ]);
+          return JSON.stringify(results.map((r) => (r.body as { data: unknown }).data));
+        };
+        const data = await content();
+        expect(data.includes(shop.phone.slice(-10))).toBe(false);
+        expect(data.includes('۰۹۱۲۰۰۰۰۰۹۹')).toBe(false);
+        const privateSlug = 'private-' + shop.phone.slice(1);
+        await db
+          .update(schema.products)
+          .set({ slug: privateSlug })
+          .where(eq(schema.products.id, item.id));
+        await request(app.getHttpServer())
+          .get('/api/v1/public/stores/test-store/products/' + privateSlug)
+          .expect(404);
+        const list = await request(app.getHttpServer())
+          .get('/api/v1/public/products')
+          .query({ merchantId })
+          .expect(200);
+        expect(JSON.stringify(list.body.data).includes(privateSlug)).toBe(false);
+      } finally {
+        await db.delete(schema.products).where(eq(schema.products.id, item.id));
+        await db.delete(schema.categories).where(eq(schema.categories.id, cat.id));
+      }
+    });
+
+    it('keeps a second member login private without suppressing a different public business number', async () => {
+      const db = drizzle(pool, { schema });
+      const [editor] = await db
+        .insert(schema.users)
+        .values({ phone: '+989000000091', displayName: 'Editor' })
+        .returning();
+      const publicBusiness = '+989000000092';
+      await db
+        .insert(schema.merchantMembers)
+        .values({ merchantId, userId: editor.id, role: 'editor' });
+      try {
+        await db
+          .update(schema.merchantSettings)
+          .set({
+            contactPhone: '۰۹۰۰۰۰۰۰۰۹۱',
+            contactWhatsapp: '٠٩٠٠٠٠٠٠٠٩٢',
+            locationLat: editor.phone,
+          })
+          .where(eq(schema.merchantSettings.merchantId, merchantId));
+        await db
+          .update(schema.products)
+          .set({ summary: editor.phone })
+          .where(eq(schema.products.id, productId));
+        const profile = await request(app.getHttpServer())
+          .get('/api/v1/public/merchants/test-store')
+          .expect(200);
+        expect(profile.body.data.settings.contactPhone).toBeFalsy();
+        expect(profile.body.data.settings.contactWhatsapp).toBe(publicBusiness);
+        expect(profile.body.data.settings.locationLat).toBeFalsy();
+        const item = await request(app.getHttpServer())
+          .get('/api/v1/public/stores/test-store/products/test-phone')
+          .expect(200);
+        expect(JSON.stringify(item.body.data).includes(editor.phone)).toBe(false);
+        const privateSlug = 'private-' + editor.phone.slice(1);
+        await db
+          .update(schema.products)
+          .set({ slug: privateSlug })
+          .where(eq(schema.products.id, productId));
+        await request(app.getHttpServer())
+          .get('/api/v1/public/stores/test-store/products/' + privateSlug)
+          .expect(404);
+      } finally {
+        await db
+          .update(schema.products)
+          .set({ slug: 'test-phone', summary: null })
+          .where(eq(schema.products.id, productId));
+        await db
+          .update(schema.merchantSettings)
+          .set({ contactPhone: null, contactWhatsapp: null, locationLat: null })
+          .where(eq(schema.merchantSettings.merchantId, merchantId));
+        await db.delete(schema.users).where(eq(schema.users.id, editor.id));
+      }
+    });
+
+    it('does not expose a seller login through inherited data, settings or host lookup', async () => {
+      const db = drizzle(pool, { schema });
+      const [shop] = await db
+        .select()
+        .from(schema.merchants)
+        .where(eq(schema.merchants.id, merchantId));
+      await db
+        .update(schema.merchantSettings)
+        .set({
+          contactPhone: '۰۹۱۲۰۰۰۰۰۹۹',
+          contactWhatsapp: 'invalid',
+        })
+        .where(eq(schema.merchantSettings.merchantId, merchantId));
+      await db
+        .update(schema.merchants)
+        .set({ displayName: 'فروشگاه ' + shop.phone })
+        .where(eq(schema.merchants.id, merchantId));
+      const profile = await request(app.getHttpServer())
+        .get('/api/v1/public/merchants/test-store')
+        .expect(200);
+      expect(JSON.stringify(profile.body.data).includes(shop.phone)).toBe(false);
+      expect(profile.body.data.settings.contactPhone).toBeFalsy();
+      expect(profile.body.data.settings.contactWhatsapp).toBeFalsy();
+      const slug = 'merchant-' + shop.phone.slice(1);
+      await db.update(schema.merchants).set({ slug }).where(eq(schema.merchants.id, merchantId));
+      await request(app.getHttpServer())
+        .get('/api/v1/public/merchants/' + slug)
+        .expect(404);
+      const list = await request(app.getHttpServer())
+        .get('/api/v1/public/products')
+        .query({ merchantId })
+        .expect(200);
+      expect(list.body.data.items).toEqual([]);
+      const host = await request(app.getHttpServer())
+        .get('/api/v1/public/resolve-host')
+        .query({ host: slug + '.' + (process.env.BASE_DOMAIN || 'microcatalog.ir') })
+        .expect(200);
+      expect(host.body.data).toBeNull();
+    });
+
+    it('refuses non-image content and does not attach it to the catalog', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/admin/products/${productId}/media`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .attach('file', Buffer.from('not image data'), {
+          filename: 'bad.html',
+          contentType: 'image/jpeg',
+        })
+        .expect(400);
     });
   });
 });

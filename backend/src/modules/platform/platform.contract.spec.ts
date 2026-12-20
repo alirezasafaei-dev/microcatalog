@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { sql } from 'drizzle-orm';
 import * as schema from '../../shared/database/schema';
+import { contractDatabase } from '../../shared/test-utils/contract-database';
 import { createTestApp } from '../../shared/test-utils';
 import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
 
@@ -32,11 +33,7 @@ describe('Platform API Contract', () => {
   }
 
   beforeAll(async () => {
-    const dbPassword = process.env.DB_PASSWORD || 'postgres';
-    const connectionString =
-      process.env.DATABASE_URL ||
-      `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
-    pool = new Pool({ connectionString });
+    pool = new Pool(contractDatabase(process.env));
     await resetTables();
     app = await createTestApp();
   });
@@ -117,6 +114,16 @@ describe('Platform API Contract', () => {
       .expect((res) => {
         expect(res.body.data.merchant.status).toBe('suspended');
       });
+
+    expect(await db.select().from(schema.auditEvents)).toContainEqual(
+      expect.objectContaining({
+        actorId: admin.merchantId,
+        actorType: 'platform',
+        entityId: target.merchantId,
+        eventType: 'PLATFORM_MERCHANT_SUSPENDED',
+        payloadJson: expect.objectContaining({ actorUserId: admin.userId }),
+      }),
+    );
   });
 
   it('allows super_admin to impersonate merchant owner', async () => {
@@ -144,5 +151,15 @@ describe('Platform API Contract', () => {
         expect(res.body.data.token).toBeDefined();
         expect(res.body.data.session.merchant.id).toBe(target.merchantId);
       });
+
+    expect(await db.select().from(schema.auditEvents)).toContainEqual(
+      expect.objectContaining({
+        actorId: admin.merchantId,
+        actorType: 'platform',
+        entityId: target.merchantId,
+        eventType: 'PLATFORM_IMPERSONATION',
+        payloadJson: expect.objectContaining({ actorUserId: admin.userId }),
+      }),
+    );
   });
 });

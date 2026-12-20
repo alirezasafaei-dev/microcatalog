@@ -33,5 +33,12 @@ export async function getProducts(params?: ProductListParams): Promise<ProductLi
 }
 
 export async function getProductBySlug(slug: string): Promise<Product> {
-  return fetchApi<Product>(`/public/products/${slug}`);
+  return fetchApi<Product>(`/public/products/${encodeURIComponent(slug)}`);
+}
+
+export async function getProductByStoreAndSlug(
+  merchantSlug: string,
+  slug: string,
+): Promise<Product> {
+  return fetchApi<Product>(`/public/stores/${encodeURIComponent(merchantSlug)}/products/${encodeURIComponent(slug)}`);
 }

@@ -14,8 +14,8 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/categories" className="hover:text-blue-600">
-                  دسته‌بندی‌ها
+                <Link href="/track" className="hover:text-blue-600">
+                  پیگیری درخواست
                 </Link>
               </li>
               <li>
@@ -30,7 +30,7 @@ export default function Footer() {
             <ul className="space-y-2 text-sm text-gray-600">
               <li>
                 <Link href="/signup" className="hover:text-blue-600">
-                  شروع رایگان
+                  ورود اعضای دعوت‌شده
                 </Link>
               </li>
               <li>

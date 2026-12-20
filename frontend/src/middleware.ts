@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+const API_BASE = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 const BASE_DOMAIN = process.env.NEXT_PUBLIC_BASE_DOMAIN || 'microcatalog.ir';
 
 const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'staging', 'admin', 'platform', 'cdn']);
@@ -64,10 +64,8 @@ export async function middleware(request: NextRequest) {
       }
       if (pathname.startsWith('/products/')) {
         const url = request.nextUrl.clone();
-        url.pathname = pathname;
-        const response = NextResponse.rewrite(url);
-        response.headers.set('x-merchant-slug', slug);
-        return response;
+        url.pathname = `/stores/${encodeURIComponent(slug)}${pathname}`;
+        return NextResponse.rewrite(url);
       }
     }
   }

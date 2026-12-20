@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { sql, eq, and } from 'drizzle-orm';
 import * as schema from '../../shared/database/schema';
+import { contractDatabase } from '../../shared/test-utils/contract-database';
 import { createTestApp } from '../../shared/test-utils';
 import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
 
@@ -22,11 +23,7 @@ describe('RBAC API Contract', () => {
   }
 
   beforeAll(async () => {
-    const dbPassword = process.env.DB_PASSWORD || 'postgres';
-    const connectionString =
-      process.env.DATABASE_URL ||
-      `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
-    pool = new Pool({ connectionString });
+    pool = new Pool(contractDatabase(process.env));
     await resetAuthTables();
     app = await createTestApp();
   });

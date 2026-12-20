@@ -14,10 +14,13 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   const firstImage = product.media?.[0];
+  const productHref = product.merchantSlug
+    ? `/stores/${product.merchantSlug}/products/${product.slug}`
+    : `/products/${product.slug}`;
 
   return (
     <Link
-      href={`/products/${product.slug}`}
+      href={productHref}
       className="group block bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden border border-gray-200"
     >
       <div className="relative aspect-square bg-gray-100 overflow-hidden">
@@ -47,10 +50,18 @@ export default function ProductCard({ product }: ProductCardProps) {
         <h3 className="text-sm font-medium text-gray-900 mb-2 line-clamp-2 min-h-[2.5rem]">
           {product.title}
         </h3>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-1">
           <div className="text-lg font-bold text-gray-900">
-            {formatPrice(product.priceAmount)} {product.priceCurrency}
+            {product.priceAmount > 0
+              ? `${formatPrice(product.priceAmount)} ${product.priceCurrency === 'IRR' ? 'ریال' : product.priceCurrency}`
+              : 'قیمت ثبت نشده'}
           </div>
+          {product.availabilityStatus === 'in_stock' && (
+            <span className="text-xs text-green-700">موجود</span>
+          )}
+          {product.availabilityStatus && product.availabilityStatus !== 'in_stock' && (
+            <span className="text-xs text-amber-700">ناموجود</span>
+          )}
         </div>
       </div>
     </Link>

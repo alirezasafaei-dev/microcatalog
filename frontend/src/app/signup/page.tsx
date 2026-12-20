@@ -25,18 +25,14 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <AuthForm
-        title="شروع رایگان"
-        subtitle="در کمتر از ۱۰ دقیقه فروشگاه آنلاین خود را بسازید"
+        title="ورود اعضای دعوت‌شده"
+        subtitle="ثبت‌نام عمومی در پایلوت فعال نیست. اگر دعوت شده‌اید با همان شماره وارد شوید."
         onSuccess={() => { void handleSuccess(); }}
         footer={
           <>
-            قبلاً ثبت‌نام کرده‌اید؟{' '}
+            عضو دعوت‌شده هستید؟{' '}
             <Link href="/admin/login" className="text-blue-600 hover:underline">
               ورود
-            </Link>
-            {' · '}
-            <Link href="/pricing" className="text-blue-600 hover:underline">
-              تعرفه‌ها
             </Link>
           </>
         }

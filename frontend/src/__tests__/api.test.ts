@@ -68,13 +68,11 @@ describe('fetchApi', () => {
   });
 
   it('includes credentials and content-type headers', async () => {
-    mockFetch.mockResolvedValueOnce(
-      mockResponse({ success: true, data: null, meta: {} }),
-    );
+    mockFetch.mockResolvedValueOnce(mockResponse({ success: true, data: null, meta: {} }));
 
     await fetchApi('/test');
     expect(mockFetch).toHaveBeenCalledWith(
-      'http://localhost:3000/api/v1/test',
+      (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1') + '/test',
       expect.objectContaining({
         credentials: 'include',
         headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
@@ -82,13 +80,13 @@ describe('fetchApi', () => {
     );
   });
 
-  it('throws generic error on non-JSON error response', async () => {
+  it('reports the HTTP status without echoing the non-JSON gateway response', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 500,
       text: () => Promise.resolve('<html>Internal Server Error</html>'),
     });
 
-    await expect(fetchApi('/test')).rejects.toThrow('HTTP 500: <html>Internal Server Error</html>');
+    await expect(fetchApi('/test')).rejects.toThrow(/^HTTP 500$/);
   });
 });

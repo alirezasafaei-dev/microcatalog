@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 export interface SmsProvider {
@@ -6,23 +6,24 @@ export interface SmsProvider {
   sendTeamInvite(phone: string, storeName: string, loginUrl: string): Promise<void>;
 }
 
-class ConsoleSmsProvider implements SmsProvider {
-  constructor(private readonly logger: Logger) {}
+class TestSmsProvider implements SmsProvider {
+  async sendOtp(_phone: string, _otp: string): Promise<void> {}
 
-  async sendOtp(phone: string, otp: string): Promise<void> {
-    this.logger.log(`[SMS] OTP sent to ${phone}`);
-    this.logger.debug(`[SMS DEV] OTP for ${phone}: ${otp}`);
+  async sendTeamInvite(_phone: string, _storeName: string, _loginUrl: string): Promise<void> {}
+}
+
+class UnavailableSmsProvider implements SmsProvider {
+  async sendOtp(_phone: string, _otp: string): Promise<void> {
+    throw new ServiceUnavailableException('SMS delivery is not configured');
   }
 
-  async sendTeamInvite(phone: string, storeName: string, loginUrl: string): Promise<void> {
-    this.logger.log(`[SMS] Team invite for ${phone} to join ${storeName}`);
-    this.logger.debug(`[SMS DEV] Invite ${phone}: join "${storeName}" at ${loginUrl}`);
+  async sendTeamInvite(_phone: string, _storeName: string, _loginUrl: string): Promise<void> {
+    throw new ServiceUnavailableException('SMS delivery is not configured');
   }
 }
 
 @Injectable()
 export class SmsService {
-  private readonly logger = new Logger(SmsService.name);
   private readonly provider: SmsProvider;
 
   constructor(private readonly configService: ConfigService) {
@@ -39,16 +40,11 @@ export class SmsService {
   }
 
   private createProvider(name: string): SmsProvider {
-    switch (name) {
-      case 'kavenegar':
-      case 'melipayamak':
-        this.logger.warn(
-          `SMS provider "${name}" is not yet implemented — falling back to console provider`,
-        );
-        return new ConsoleSmsProvider(this.logger);
-      case 'console':
-      default:
-        return new ConsoleSmsProvider(this.logger);
+    if (this.configService.get('NODE_ENV') === 'test') {
+      return new TestSmsProvider();
     }
+
+    void name;
+    return new UnavailableSmsProvider();
   }
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import AuthForm from '@/components/AuthForm';
 import { getOnboardingStatus } from '@/lib/onboarding';
 
@@ -33,15 +32,8 @@ export default function AdminLoginPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <AuthForm
         title="ورود به پنل مدیریت"
+        subtitle="ورود فقط برای اعضای دعوت‌شدهٔ پایلوت فعال است."
         onSuccess={() => { void handleSuccess(); }}
-        footer={
-          <>
-            حساب ندارید؟{' '}
-            <Link href="/signup" className="text-blue-600 hover:underline">
-              شروع رایگان
-            </Link>
-          </>
-        }
       />
     </div>
   );

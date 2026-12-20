@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { and, count, desc, eq, gt, inArray } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
+import { publicMerchant } from '../merchant/public-merchant';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
   merchantMembers,
@@ -148,13 +149,12 @@ export class TeamService {
       .limit(1);
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL', 'http://localhost:3001');
-    await this.smsService.sendTeamInvite(
-      phone,
-      merchantRows[0]?.displayName ?? 'فروشگاه',
-      `${frontendUrl}/admin/login`,
-    );
-
-    this.logger.log(`Team invite created for ${phone} on merchant ${merchantId}`);
+    try {
+      await this.smsService.sendTeamInvite(phone,merchantRows[0]?.displayName ?? 'فروشگاه',`${frontendUrl}/admin/login`);
+    } catch (error) {
+      await db.delete(merchantInvites).where(and(eq(merchantInvites.id,invite.id),eq(merchantInvites.status,'pending')));
+      throw error;
+    }
 
     return {
       id: invite.id,
@@ -460,7 +460,7 @@ export class TeamService {
         const merchant = await db
           .select({ slug: merchants.slug, status: merchants.status })
           .from(merchants)
-          .where(and(eq(merchants.slug, slug), eq(merchants.status, 'active')))
+          .where(and(eq(merchants.slug, slug), publicMerchant()))
           .limit(1);
 
         if (merchant.length > 0) {
@@ -486,7 +486,7 @@ export class TeamService {
         and(
           eq(merchantDomains.hostname, normalized),
           inArray(merchantDomains.status, ['verified', 'active']),
-          eq(merchants.status, 'active'),
+          publicMerchant(),
         ),
       )
       .limit(1);

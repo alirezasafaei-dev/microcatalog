@@ -5,7 +5,13 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { StorageService } from '../../shared/services/storage/storage.service';
+import {
+  excludesLogin,
+  privatePhones,
+  publicMerchant,
+  publicText,
+} from '../merchant/public-merchant';
 import { eq, and, desc, asc, sql, count, like, or, inArray } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
@@ -14,6 +20,7 @@ import {
   categories,
   productMedia,
   mediaObjects,
+  merchants,
 } from '../../shared/database/schema';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -29,23 +36,18 @@ import { PaginationMetaDto } from '../../shared/dto/pagination.dto';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { AuditService, AuditEventType, EntityType } from '../../shared/services/audit.service';
 import { BillingService } from '../billing/billing.service';
+import { catalogPrice, parseProductPrice } from './product-price';
 
 @Injectable()
 export class ProductService {
   private readonly logger = new Logger(ProductService.name);
-  private readonly baseUrl: string;
 
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly auditService: AuditService,
     private readonly billingService: BillingService,
-    private readonly configService: ConfigService,
-  ) {
-    const baseDomain = this.configService.get<string>('BASE_DOMAIN');
-    this.baseUrl =
-      this.configService.get<string>('BASE_URL') ||
-      (baseDomain ? `https://${baseDomain}` : 'http://localhost:3000');
-  }
+    private readonly storage: StorageService,
+  ) {}
 
   async create(
     merchantId: string,
@@ -103,6 +105,7 @@ export class ProductService {
         description: createProductDto.description,
         categoryId: createProductDto.categoryId,
         priceText: `${createProductDto.priceAmount} ${createProductDto.priceCurrency}`,
+        availabilityStatus: createProductDto.availabilityStatus ?? 'in_stock',
         attributes: createProductDto.attributes
           ? JSON.stringify(createProductDto.attributes)
           : null,
@@ -185,6 +188,7 @@ export class ProductService {
         summary: products.summary,
         status: products.status,
         priceText: products.priceText,
+        availabilityStatus: products.availabilityStatus,
         categoryId: products.categoryId,
         viewCount: products.viewCount,
         createdAt: products.createdAt,
@@ -192,7 +196,10 @@ export class ProductService {
         categoryName: categories.name,
       })
       .from(products)
-      .leftJoin(categories, eq(products.categoryId, categories.id))
+      .leftJoin(
+        categories,
+        and(eq(products.categoryId, categories.id), eq(products.merchantId, categories.merchantId)),
+      )
       .where(and(...conditions))
       .orderBy(orderBy)
       .limit(limit)
@@ -316,12 +323,19 @@ export class ProductService {
       updateProductDto.priceAmount !== undefined ||
       updateProductDto.priceCurrency !== undefined
     ) {
-      const priceAmount =
-        updateProductDto.priceAmount ??
-        parseInt(existingProduct[0].priceText?.split(' ')[0] || '0');
-      const priceCurrency = updateProductDto.priceCurrency ?? 'IRR';
+      const existingPrice = parseProductPrice(existingProduct[0].priceText);
+      if (!existingPrice && updateProductDto.priceAmount === undefined) {
+        throw new BadRequestException({
+          code: ErrorCode.VALIDATION_ERROR,
+          message: 'Existing product price is invalid',
+        });
+      }
+      const priceAmount = updateProductDto.priceAmount ?? existingPrice!.priceAmount;
+      const priceCurrency = updateProductDto.priceCurrency ?? existingPrice?.priceCurrency ?? 'IRR';
       updateValues.priceText = `${priceAmount} ${priceCurrency}`;
     }
+    if (updateProductDto.availabilityStatus !== undefined)
+      updateValues.availabilityStatus = updateProductDto.availabilityStatus;
     if (updateProductDto.attributes !== undefined)
       updateValues.attributes = updateProductDto.attributes
         ? JSON.stringify(updateProductDto.attributes)
@@ -330,7 +344,10 @@ export class ProductService {
       updateValues.seo = updateProductDto.seo ? JSON.stringify(updateProductDto.seo) : null;
 
     // Update product
-    await db.update(products).set(updateValues).where(eq(products.id, id));
+    await db
+      .update(products)
+      .set(updateValues)
+      .where(and(eq(products.id, id), eq(products.merchantId, merchantId)));
 
     this.logger.log(`Updated product ${id} for merchant ${merchantId}`);
 
@@ -393,7 +410,7 @@ export class ProductService {
       });
     }
 
-    if (!currentProduct.priceText) {
+    if (!parseProductPrice(currentProduct.priceText)?.priceAmount) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,
         message: 'Product must have a price to be published',
@@ -405,7 +422,13 @@ export class ProductService {
       .select({ count: count() })
       .from(productMedia)
       .innerJoin(mediaObjects, eq(productMedia.mediaId, mediaObjects.id))
-      .where(and(eq(productMedia.productId, id), eq(mediaObjects.status, 'uploaded')))
+      .where(
+        and(
+          eq(productMedia.productId, id),
+          eq(mediaObjects.merchantId, merchantId),
+          eq(mediaObjects.status, 'uploaded'),
+        ),
+      )
       .limit(1);
 
     if (mediaCount[0].count === 0) {
@@ -613,7 +636,11 @@ export class ProductService {
     const offset = (page - 1) * limit;
 
     // Build where conditions - only published products
-    const conditions = [eq(products.status, 'published')];
+    const conditions = [
+      eq(products.status, 'published'),
+      publicMerchant(),
+      excludesLogin(products.slug),
+    ];
 
     if (categoryId) {
       conditions.push(eq(products.categoryId, categoryId));
@@ -641,6 +668,7 @@ export class ProductService {
     const [{ total }] = await db
       .select({ total: count() })
       .from(products)
+      .innerJoin(merchants, eq(products.merchantId, merchants.id))
       .where(and(...conditions));
 
     // Get products
@@ -652,14 +680,21 @@ export class ProductService {
         summary: products.summary,
         status: products.status,
         priceText: products.priceText,
+        availabilityStatus: products.availabilityStatus,
         categoryId: products.categoryId,
         viewCount: products.viewCount,
         createdAt: products.createdAt,
         updatedAt: products.updatedAt,
         categoryName: categories.name,
+        merchantSlug: merchants.slug,
+        loginPhones: privatePhones(),
       })
       .from(products)
-      .leftJoin(categories, eq(products.categoryId, categories.id))
+      .innerJoin(merchants, eq(products.merchantId, merchants.id))
+      .leftJoin(
+        categories,
+        and(eq(products.categoryId, categories.id), eq(products.merchantId, categories.merchantId)),
+      )
       .where(and(...conditions))
       .orderBy(orderBy)
       .limit(limit)
@@ -677,7 +712,14 @@ export class ProductService {
             sortOrder: productMedia.sortOrder,
           })
           .from(productMedia)
-          .innerJoin(mediaObjects, eq(productMedia.mediaId, mediaObjects.id))
+          .innerJoin(products, eq(products.id, productMedia.productId))
+          .innerJoin(
+            mediaObjects,
+            and(
+              eq(productMedia.mediaId, mediaObjects.id),
+              eq(mediaObjects.merchantId, products.merchantId),
+            ),
+          )
           .where(
             and(inArray(productMedia.productId, productIds), eq(mediaObjects.status, 'uploaded')),
           )
@@ -693,13 +735,18 @@ export class ProductService {
     }
 
     const items = productList.map((product) => {
-      const response = this.mapToProductListResponse(product);
+      const response = this.mapToProductListResponse({
+        ...product,
+        title: publicText(product.title, product.loginPhones) ?? 'کالا',
+        summary: publicText(product.summary, product.loginPhones),
+        categoryName: publicText(product.categoryName, product.loginPhones),
+      });
       const media = mediaByProduct.get(product.id);
       if (media && media.length > 0) {
         response.media = media.map((m) => ({
           id: m.id,
           type: 'image',
-          url: `${this.baseUrl}/uploads/${m.objectKey}`,
+          url: this.storage.getPublicUrl(m.objectKey),
           sortOrder: m.sortOrder,
         }));
         response.mediaCount = media.length;
@@ -722,35 +769,91 @@ export class ProductService {
     };
   }
 
-  async findBySlugPublic(slug: string): Promise<ProductResponseDto> {
+  async findBySlugPublic(slug: string, merchantSlug?: string): Promise<ProductResponseDto> {
     const db = this.databaseService.getDb();
-
-    const product = await db
-      .select()
+    const matches = await db
+      .select({
+        product: products,
+        merchantSlug: merchants.slug,
+        loginPhones: privatePhones(),
+        category: { id: categories.id, name: categories.name, slug: categories.slug },
+      })
       .from(products)
-      .where(and(eq(products.slug, slug), eq(products.status, 'published')))
-      .limit(1);
+      .innerJoin(merchants, eq(products.merchantId, merchants.id))
+      .leftJoin(
+        categories,
+        and(eq(products.categoryId, categories.id), eq(categories.merchantId, products.merchantId)),
+      )
+      .where(
+        and(
+          publicMerchant(),
+          excludesLogin(products.slug),
+          merchantSlug ? eq(merchants.slug, merchantSlug) : undefined,
+          eq(products.slug, slug),
+          eq(products.status, 'published'),
+        ),
+      )
+      .limit(2);
 
-    if (product.length === 0) {
-      throw new NotFoundException({
-        code: ErrorCode.NOT_FOUND,
-        message: 'Product not found',
-      });
+    // Keep legacy links only when the slug identifies one public item.
+    if (matches.length !== 1) {
+      throw new NotFoundException({ code: ErrorCode.NOT_FOUND, message: 'Product not found' });
     }
 
-    // Increment view count
+    const item = matches[0];
+    const media = await db
+      .select({
+        id: mediaObjects.id,
+        objectKey: mediaObjects.objectKey,
+        sortOrder: productMedia.sortOrder,
+      })
+      .from(productMedia)
+      .innerJoin(mediaObjects, eq(productMedia.mediaId, mediaObjects.id))
+      .where(
+        and(
+          eq(productMedia.productId, item.product.id),
+          eq(mediaObjects.merchantId, item.product.merchantId),
+          eq(mediaObjects.status, 'uploaded'),
+        ),
+      )
+      .orderBy(productMedia.sortOrder);
+
     await db
       .update(products)
       .set({ viewCount: sql`${products.viewCount} + 1` })
-      .where(eq(products.id, product[0].id));
+      .where(eq(products.id, item.product.id));
 
-    return this.mapToProductResponse({ ...product[0], viewCount: (product[0].viewCount ?? 0) + 1 });
+    const clean = (value: string | null) => publicText(value, item.loginPhones);
+    const response = this.mapToProductResponse({
+      ...item.product,
+      merchantSlug: item.merchantSlug,
+    });
+    if (response.attributes && !clean(JSON.stringify(response.attributes)))
+      delete response.attributes;
+    if (response.seo && !clean(JSON.stringify(response.seo))) delete response.seo;
+
+    return {
+      ...response,
+      title: clean(response.title) ?? 'کالا',
+      summary: clean(item.product.summary),
+      description: clean(item.product.description),
+      category:
+        item.category && clean(item.category.name) && clean(item.category.slug)
+          ? item.category
+          : undefined,
+      viewCount: item.product.viewCount + 1,
+      media: media.map((image) => ({
+        id: image.id,
+        type: 'image',
+        url: this.storage.getPublicUrl(image.objectKey),
+        sortOrder: image.sortOrder,
+      })),
+      mediaCount: media.length,
+    };
   }
 
   private mapToProductResponse(product: any): ProductResponseDto {
-    const priceParts = product.priceText?.split(' ') || ['0', 'IRR'];
-    const priceAmount = parseInt(priceParts[0]) || 0;
-    const priceCurrency = priceParts[1] || 'IRR';
+    const price = catalogPrice(product.priceText);
 
     const response: ProductResponseDto = {
       id: product.id,
@@ -759,8 +862,10 @@ export class ProductService {
       summary: product.summary,
       description: product.description,
       status: product.status,
-      priceAmount,
-      priceCurrency,
+      priceAmount: price.priceAmount,
+      priceCurrency: price.priceCurrency,
+      merchantSlug: product.merchantSlug,
+      availabilityStatus: product.availabilityStatus,
       categoryId: product.categoryId,
       viewCount: product.viewCount ?? 0,
       createdAt: product.createdAt.toISOString(),
@@ -783,9 +888,7 @@ export class ProductService {
   }
 
   private mapToProductListResponse(product: any): ProductListResponseDto {
-    const priceParts = product.priceText?.split(' ') || ['0', 'IRR'];
-    const priceAmount = parseInt(priceParts[0]) || 0;
-    const priceCurrency = priceParts[1] || 'IRR';
+    const price = catalogPrice(product.priceText);
 
     const response: ProductListResponseDto = {
       id: product.id,
@@ -793,8 +896,10 @@ export class ProductService {
       title: product.title,
       summary: product.summary,
       status: product.status,
-      priceAmount,
-      priceCurrency,
+      priceAmount: price.priceAmount,
+      priceCurrency: price.priceCurrency,
+      merchantSlug: product.merchantSlug,
+      availabilityStatus: product.availabilityStatus,
       viewCount: product.viewCount ?? 0,
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),

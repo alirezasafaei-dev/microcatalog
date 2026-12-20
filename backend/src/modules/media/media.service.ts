@@ -1,12 +1,6 @@
 // path: backend/src/modules/media/media.service.ts
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  NotFoundException,
-  OnModuleInit,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import sharp from 'sharp';
 import { DatabaseService } from '../../shared/database/database.service';
 import { eq, and, desc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
@@ -21,19 +15,14 @@ const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
 
 @Injectable()
-export class MediaService implements OnModuleInit {
+export class MediaService {
   private readonly logger = new Logger(MediaService.name);
 
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly configService: ConfigService,
     private readonly auditService: AuditService,
     private readonly storageService: StorageService,
   ) {}
-
-  async onModuleInit(): Promise<void> {
-    // StorageService initializes providers on module init
-  }
 
   private validateFile(file: Express.Multer.File): void {
     if (!file) {
@@ -58,17 +47,26 @@ export class MediaService implements OnModuleInit {
     }
   }
 
-  private generateObjectKey(productId: string, originalName: string): string {
-    const extension = originalName.split('.').pop() || 'jpg';
-    const uniqueId = randomUUID();
-    return `products/${productId}/${uniqueId}.${extension}`;
+  private async decodeImage(file: Express.Multer.File) {
+    // Re-encode validated raster data without EXIF or the original filename.
+    try {
+      const image = sharp(file.buffer, { limitInputPixels: 25000000, failOn: 'error' });
+      const { format } = await image.metadata();
+      if (!format || `image/${format}` !== file.mimetype) throw new Error('Type mismatch');
+      return { buffer: await image.rotate().toBuffer(), format };
+    } catch {
+      throw new BadRequestException({
+        code: ErrorCode.MEDIA_INVALID_TYPE,
+        message: 'تصویر معتبر با فرمت JPEG، PNG یا WebP انتخاب کنید.',
+      });
+    }
   }
 
   private async saveFile(objectKey: string, buffer: Buffer, contentType: string): Promise<void> {
     try {
       await this.storageService.put(objectKey, buffer, contentType);
-    } catch (error) {
-      this.logger.error('Failed to save file', error);
+    } catch {
+      this.logger.error('Failed to save file');
       throw new BadRequestException({
         code: ErrorCode.MEDIA_UPLOAD_FAILED,
         message: 'Failed to save file',
@@ -107,11 +105,12 @@ export class MediaService implements OnModuleInit {
       });
     }
 
-    const objectKey = this.generateObjectKey(productId, file.originalname);
+    const { buffer, format } = await this.decodeImage(file);
+    const objectKey = `products/${productId}/${randomUUID()}.${format}`;
 
     try {
       // Save file to disk
-      await this.saveFile(objectKey, file.buffer, file.mimetype);
+      await this.saveFile(objectKey, buffer, file.mimetype);
 
       // Get current max sort order for product
       const currentMedia = await this.databaseService
@@ -127,21 +126,23 @@ export class MediaService implements OnModuleInit {
 
       // Create media object record
       const mediaObjectId = randomUUID();
-      await this.databaseService.getDb().insert(mediaObjects).values({
-        id: mediaObjectId,
-        merchantId,
-        objectKey,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        status: 'uploaded',
-      });
+      await this.databaseService.getDb().transaction(async (tx) => {
+        await tx.insert(mediaObjects).values({
+          id: mediaObjectId,
+          merchantId,
+          objectKey,
+          mimeType: file.mimetype,
+          sizeBytes: buffer.length,
+          status: 'uploaded',
+        });
 
-      // Create product media relation
-      await this.databaseService.getDb().insert(productMedia).values({
-        id: randomUUID(),
-        productId,
-        mediaId: mediaObjectId,
-        sortOrder: nextSortOrder,
+        // Create product media relation
+        await tx.insert(productMedia).values({
+          id: randomUUID(),
+          productId,
+          mediaId: mediaObjectId,
+          sortOrder: nextSortOrder,
+        });
       });
 
       // Audit event
@@ -151,7 +152,7 @@ export class MediaService implements OnModuleInit {
         eventType: AuditEventType.MEDIA_UPLOADED,
         entityType: EntityType.MEDIA,
         entityId: mediaObjectId,
-        payload: { productId, mimeType: file.mimetype, sizeBytes: file.size },
+        payload: { productId, mimeType: file.mimetype, sizeBytes: buffer.length },
       });
 
       return {
@@ -160,7 +161,7 @@ export class MediaService implements OnModuleInit {
         status: 'ready',
         type: 'image',
         mimeType: file.mimetype,
-        sizeBytes: file.size,
+        sizeBytes: buffer.length,
         url: this.getPublicUrl(objectKey),
         alt: uploadDto.alt,
         sortOrder: nextSortOrder,
@@ -240,7 +241,13 @@ export class MediaService implements OnModuleInit {
       })
       .from(productMedia)
       .innerJoin(mediaObjects, eq(productMedia.mediaId, mediaObjects.id))
-      .where(and(eq(productMedia.productId, productId), eq(productMedia.mediaId, mediaId)))
+      .where(
+        and(
+          eq(productMedia.productId, productId),
+          eq(productMedia.mediaId, mediaId),
+          eq(mediaObjects.merchantId, merchantId),
+        ),
+      )
       .limit(1);
 
     if (!mediaRelation.length) {
@@ -255,7 +262,7 @@ export class MediaService implements OnModuleInit {
       .getDb()
       .update(mediaObjects)
       .set({ status: 'deleted', deletedAt: new Date() })
-      .where(eq(mediaObjects.id, mediaId));
+      .where(and(eq(mediaObjects.id, mediaId), eq(mediaObjects.merchantId, merchantId)));
 
     // Delete product media relation
     await this.databaseService
@@ -284,7 +291,7 @@ export class MediaService implements OnModuleInit {
 
     // If merchantId provided, verify product ownership
     if (merchantId) {
-      conditions.push(eq(products.merchantId, merchantId));
+      conditions.push(eq(products.merchantId, merchantId), eq(mediaObjects.merchantId, merchantId));
     }
 
     const media = await this.databaseService

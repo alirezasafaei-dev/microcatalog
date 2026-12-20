@@ -9,12 +9,12 @@ import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { MerchantModule } from './modules/merchant/merchant.module';
 import { ProductModule } from './modules/product/product.module';
+import { OrderModule } from './modules/order/order.module';
 import { CategoryModule } from './modules/category/category.module';
 import { MediaModule } from './modules/media/media.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { TeamModule } from './modules/team/team.module';
-import { StorageService } from './shared/services/storage/storage.service';
 
 @Module({
   imports: [
@@ -22,6 +22,7 @@ import { StorageService } from './shared/services/storage/storage.service';
       isGlobal: true,
       load: [databaseConfig],
       envFilePath: '.env',
+      ignoreEnvFile: process.env.NODE_ENV === 'test' || process.env.MC_ISOLATED === 'true',
       validate,
     }),
     ThrottlerModule.forRootAsync({
@@ -41,6 +42,7 @@ import { StorageService } from './shared/services/storage/storage.service';
     AuthModule,
     MerchantModule,
     ProductModule,
+    OrderModule,
     CategoryModule,
     MediaModule,
     BillingModule,
@@ -53,7 +55,6 @@ import { StorageService } from './shared/services/storage/storage.service';
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
     },
-    StorageService,
   ],
 })
 export class AppModule {}

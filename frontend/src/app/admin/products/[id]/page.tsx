@@ -28,6 +28,7 @@ export default function AdminProductFormPage() {
     categoryId: '',
     priceAmount: '',
     priceCurrency: 'IRR',
+    availabilityStatus: 'in_stock',
   });
 
   const loadProduct = useCallback(async () => {
@@ -42,6 +43,7 @@ export default function AdminProductFormPage() {
         categoryId: product.categoryId || '',
         priceAmount: String(product.priceAmount || ''),
         priceCurrency: product.priceCurrency || 'IRR',
+        availabilityStatus: product.availabilityStatus || 'in_stock',
       });
     } catch {
       showToast('error', 'خطا در بارگذاری محصول');
@@ -100,7 +102,7 @@ export default function AdminProductFormPage() {
     else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug))
       newErrors.slug = 'اسلاگ فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد';
 
-    if (!form.priceAmount || Number(form.priceAmount) < 0)
+    if (!/^[1-9]\d{0,14}$/.test(form.priceAmount))
       newErrors.priceAmount = 'قیمت معتبر وارد کنید';
 
     setErrors(newErrors);
@@ -121,6 +123,7 @@ export default function AdminProductFormPage() {
         categoryId: form.categoryId || undefined,
         priceAmount: Number(form.priceAmount),
         priceCurrency: form.priceCurrency,
+        availabilityStatus: form.availabilityStatus,
       };
 
       if (isEdit && productId) {
@@ -161,9 +164,8 @@ export default function AdminProductFormPage() {
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
         {/* Title */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">عنوان *</label>
-          <input
-            type="text"
+          <label htmlFor="product-title" className="block text-sm font-medium text-gray-700 mb-1">عنوان *</label>
+          <input id="product-title" type="text"
             name="title"
             value={form.title}
             onChange={handleChange}
@@ -175,11 +177,19 @@ export default function AdminProductFormPage() {
           {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title}</p>}
         </div>
 
+        <div>
+          <label htmlFor="product-availabilityStatus" className="block text-sm font-medium text-gray-700 mb-1">وضعیت موجودی</label>
+          <select id="product-availabilityStatus" name="availabilityStatus" value={form.availabilityStatus} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md">
+            <option value="in_stock">موجود</option>
+            <option value="out_of_stock">ناموجود</option>
+            <option value="preorder">پیش‌سفارش</option>
+          </select>
+        </div>
+
         {/* Slug */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">اسلاگ (URL) *</label>
-          <input
-            type="text"
+          <label htmlFor="product-slug" className="block text-sm font-medium text-gray-700 mb-1">اسلاگ (URL) *</label>
+          <input id="product-slug" type="text"
             name="slug"
             value={form.slug}
             onChange={handleChange}
@@ -194,9 +204,8 @@ export default function AdminProductFormPage() {
 
         {/* Category */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">دسته‌بندی</label>
-          <select
-            name="categoryId"
+          <label htmlFor="product-categoryId" className="block text-sm font-medium text-gray-700 mb-1">دسته‌بندی</label>
+          <select id="product-categoryId" name="categoryId"
             value={form.categoryId}
             onChange={handleChange}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -213,13 +222,12 @@ export default function AdminProductFormPage() {
         {/* Price */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">قیمت (تومان) *</label>
-            <input
-              type="number"
+            <label htmlFor="product-priceAmount" className="block text-sm font-medium text-gray-700 mb-1">قیمت (ریال) *</label>
+            <input id="product-priceAmount" type="number"
               name="priceAmount"
               value={form.priceAmount}
               onChange={handleChange}
-              min="0"
+              min="1" max="999999999999999" step="1"
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.priceAmount ? 'border-red-500' : 'border-gray-300'
               }`}
@@ -230,9 +238,8 @@ export default function AdminProductFormPage() {
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">واحد پول</label>
-            <input
-              type="text"
+            <label htmlFor="product-priceCurrency" className="block text-sm font-medium text-gray-700 mb-1">واحد پول</label>
+            <input id="product-priceCurrency" type="text"
               name="priceCurrency"
               value={form.priceCurrency}
               onChange={handleChange}
@@ -244,9 +251,8 @@ export default function AdminProductFormPage() {
 
         {/* Summary */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">خلاصه</label>
-          <textarea
-            name="summary"
+          <label htmlFor="product-summary" className="block text-sm font-medium text-gray-700 mb-1">خلاصه</label>
+          <textarea id="product-summary" name="summary"
             value={form.summary}
             onChange={handleChange}
             rows={2}
@@ -257,9 +263,8 @@ export default function AdminProductFormPage() {
 
         {/* Description */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">توضیحات کامل</label>
-          <textarea
-            name="description"
+          <label htmlFor="product-description" className="block text-sm font-medium text-gray-700 mb-1">توضیحات کامل</label>
+          <textarea id="product-description" name="description"
             value={form.description}
             onChange={handleChange}
             rows={5}

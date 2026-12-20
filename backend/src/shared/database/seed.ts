@@ -8,7 +8,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { sql } from 'drizzle-orm';
 import * as schema from './schema';
-import { PasswordUtil } from '../utils/password.util';
+import { Logger } from '@nestjs/common';
+
+const logger = new Logger('DemoSeed');
 
 const DEMO_PHONE = '+989120000001';
 const DEMO_MERCHANT_SLUG = 'demo-store';
@@ -25,7 +27,7 @@ async function seed(): Promise<void> {
   const pool = new Pool({ connectionString });
   const db = drizzle(pool, { schema });
 
-  console.log('🌱 Starting seed...');
+  logger.log('🌱 Starting seed...');
 
   // Clean existing data (respect FK order)
   await db.execute(sql`TRUNCATE TABLE ${sql.identifier('audit_events')} CASCADE;`);
@@ -44,13 +46,12 @@ async function seed(): Promise<void> {
 
   const userId = crypto.randomUUID();
   const merchantId = crypto.randomUUID();
-  const otpHash = await PasswordUtil.hash('123456');
 
   await db.insert(schema.users).values({
     id: userId,
     phone: DEMO_PHONE,
     displayName: 'مدیر فروشگاه نمونه',
-    platformRole: 'super_admin',
+    platformRole: 'none',
     isActive: true,
   });
 
@@ -73,19 +74,9 @@ async function seed(): Promise<void> {
   await db.insert(schema.merchantSettings).values({
     merchantId,
     theme: 'default',
-    contactPhone: DEMO_PHONE,
-    contactWhatsapp: '989120000001',
   });
 
-  // Create a demo OTP challenge (valid for 5 minutes)
-  await db.insert(schema.otpChallenges).values({
-    phone: DEMO_PHONE,
-    otpHash,
-    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-    attemptCount: 0,
-    maxAttempts: 5,
-  });
-
+  // Catalog seed only. An operator must issue a fresh code separately.
   // Create categories
   const categoryData = [
     { name: 'موبایل', slug: 'mobile', sortOrder: 0 },
@@ -103,7 +94,7 @@ async function seed(): Promise<void> {
     })))
     .returning();
 
-  console.log(`📁 Created ${insertedCategories.length} categories`);
+  logger.log(`📁 Created ${insertedCategories.length} categories`);
 
   // Create products
   const productData = [
@@ -154,7 +145,7 @@ async function seed(): Promise<void> {
     })))
     .returning();
 
-  console.log(`📦 Created ${insertedProducts.length} products`);
+  logger.log(`📦 Created ${insertedProducts.length} products`);
 
   // Record status history for published products
   await db.insert(schema.productStatusHistory).values(
@@ -176,16 +167,11 @@ async function seed(): Promise<void> {
     payloadJson: { name: 'موبایل', slug: 'mobile' },
   });
 
-  console.log('✅ Seed completed successfully!');
-  console.log('');
-  console.log('📱 Demo phone: +989120000001');
-  console.log('🔑 Demo OTP: 123456');
-  console.log('🏪 Merchant slug: demo-store');
-
+  logger.log('Demo catalog created');
   await pool.end();
 }
 
-seed().catch((error) => {
-  console.error('❌ Seed failed:', error);
+seed().catch(() => {
+  logger.error('Demo seed failed');
   process.exit(1);
 });

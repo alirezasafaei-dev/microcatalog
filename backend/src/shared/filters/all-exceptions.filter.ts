@@ -41,14 +41,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const status =
+    const status: HttpStatus =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
     let errorCode: ErrorCode = mapStatusToErrorCode(status);
     let message = 'Internal server error';
     let details: unknown = undefined;
 
-    if (exception instanceof HttpException) {
+    if (exception instanceof HttpException && status < HttpStatus.INTERNAL_SERVER_ERROR) {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resp = exceptionResponse as Record<string, unknown>;
@@ -64,8 +64,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
       } else if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
       }
-    } else if (exception instanceof Error) {
-      message = exception.message;
+    }
+
+    // Route templates are safe for diagnostics. Never echo parameters, SQL or a raw URL.
+    const route = request.route as { path?: string } | undefined;
+    const path = route?.path;
+    if (status === HttpStatus.SERVICE_UNAVAILABLE) {
+      message = 'سرویس موقتاً در دسترس نیست.';
+    }
+    if (status === HttpStatus.TOO_MANY_REQUESTS) {
+      message = 'تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.';
     }
 
     const errorResponse: ApiResponse = {
@@ -76,13 +84,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
         details,
       },
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
     };
 
-    this.logger.error(
-      `Unhandled Exception: ${status} - ${request.method} ${request.url}`,
-      exception instanceof Error ? exception.stack : exception,
-    );
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      this.logger.error(`HTTP ${status} ${request.method} ${path ?? 'unknown route'}`);
+    }
 
     response.status(status).json(errorResponse);
   }

@@ -66,8 +66,8 @@ export default function PlatformRevenuePage() {
     );
   }
 
-  const maxPlanRevenue = Math.max(...(data?.subscriptionsByPlan.map((p) => p.revenueToman) ?? [1]), 1);
-  const maxMonthly = Math.max(...(data?.monthlyRevenue.map((m) => m.totalToman) ?? [1]), 1);
+  const maxPlanRevenue = Math.max(...(data?.subscriptionsByPlan.map((p) => Number(p.revenueToman)) ?? [1]), 1);
+  const maxMonthly = Math.max(...(data?.monthlyRevenue.map((m) => Number(m.totalToman)) ?? [1]), 1);
 
   return (
     <div className="space-y-6">

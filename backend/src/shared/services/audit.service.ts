@@ -71,9 +71,9 @@ export class AuditService {
       this.logger.log(
         `Audit event recorded: ${params.eventType} on ${params.entityType}${params.entityId ? `:${params.entityId}` : ''} by ${params.actorType}:${params.actorId}`,
       );
-    } catch (error) {
-      // Don't throw errors for audit logging to avoid breaking main flows
-      this.logger.error('Failed to record audit event', error);
+    } catch {
+      // Driver errors can include the entire audit payload and SQL parameters.
+      this.logger.error('Failed to record audit event');
     }
   }
 

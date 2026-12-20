@@ -10,6 +10,7 @@ import {
   MerchantSettingsResponseDto,
   MerchantUpdateResponseDto,
 } from './dto/merchant-response.dto';
+import { publicContact, privatePhones, publicMerchant, publicText } from './public-merchant';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { AuditService, AuditEventType, EntityType } from '../../shared/services/audit.service';
 
@@ -60,12 +61,13 @@ export class MerchantService {
       .select({
         id: merchants.id,
         displayName: merchants.displayName,
+        loginPhones: privatePhones(),
         slug: merchants.slug,
         bio: merchants.bio,
         createdAt: merchants.createdAt,
       })
       .from(merchants)
-      .where(and(eq(merchants.slug, slug), eq(merchants.isActive, true)))
+      .where(and(eq(merchants.slug, slug), publicMerchant()))
       .limit(1);
 
     if (result.length === 0) {
@@ -86,17 +88,17 @@ export class MerchantService {
 
     return {
       id: merchant.id,
-      displayName: merchant.displayName,
+      displayName: publicText(merchant.displayName, merchant.loginPhones) ?? 'فروشگاه',
       slug: merchant.slug,
-      bio: merchant.bio ?? undefined,
+      bio: publicText(merchant.bio, merchant.loginPhones),
       settings:
         settings.length > 0
           ? {
-              contactPhone: settings[0].contactPhone,
-              contactWhatsapp: settings[0].contactWhatsapp,
-              address: settings[0].address,
-              locationLat: settings[0].locationLat,
-              locationLng: settings[0].locationLng,
+              contactPhone: publicContact(settings[0].contactPhone, merchant.loginPhones),
+              contactWhatsapp: publicContact(settings[0].contactWhatsapp, merchant.loginPhones),
+              address: publicText(settings[0].address, merchant.loginPhones),
+              locationLat: publicText(settings[0].locationLat, merchant.loginPhones),
+              locationLng: publicText(settings[0].locationLng, merchant.loginPhones),
             }
           : null,
       createdAt: merchant.createdAt.toISOString(),

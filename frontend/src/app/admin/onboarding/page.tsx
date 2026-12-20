@@ -76,7 +76,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-lg bg-white rounded-lg shadow-md p-6">
         <h1 className="text-xl font-bold text-gray-900 mb-2">راه‌اندازی فروشگاه</h1>
-        <p className="text-sm text-gray-600 mb-6">چند قدم ساده تا storefront شما آماده شود.</p>
+        <p className="text-sm text-gray-600 mb-6">نام و نشانی فروشگاه دعوت‌شده را بررسی کنید.</p>
 
         {error && (
           <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">{error}</div>
@@ -126,7 +126,7 @@ export default function OnboardingPage() {
             disabled={saving}
             className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
           >
-            {saving ? 'در حال ذخیره...' : 'ساخت فروشگاه'}
+            {saving ? 'در حال ذخیره...' : 'ذخیره و ورود به پنل'}
           </button>
         </form>
       </div>

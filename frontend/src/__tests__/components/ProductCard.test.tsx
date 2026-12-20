@@ -19,7 +19,16 @@ describe('ProductCard', () => {
   it('renders product title and price', () => {
     render(<ProductCard product={mockProduct} />);
     expect(screen.getByText('گوشی تست')).toBeInTheDocument();
-    expect(screen.getByText('۱۰۰٬۰۰۰٬۰۰۰ IRR')).toBeInTheDocument();
+    expect(screen.getByText('۱۰۰٬۰۰۰٬۰۰۰ ریال')).toBeInTheDocument();
+  });
+
+  it('labels stock and treats an unreadable legacy price as unavailable', () => {
+    render(
+      <ProductCard product={{ ...mockProduct, availabilityStatus: 'in_stock', priceAmount: 0 }} />,
+    );
+    expect(screen.getByText('موجود')).toBeInTheDocument();
+    expect(screen.getByText('قیمت ثبت نشده')).toBeInTheDocument();
+    expect(screen.queryByText('۰ ریال')).toBeNull();
   });
 
   it('renders category name', () => {
@@ -37,5 +46,15 @@ describe('ProductCard', () => {
     const { container } = render(<ProductCard product={mockProduct} />);
     const placeholders = container.querySelectorAll('svg');
     expect(placeholders.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the storefront URL available for an out-of-stock item', () => {
+    render(
+      <ProductCard
+        product={{ ...mockProduct, merchantSlug: 'shop-b', availabilityStatus: 'out_of_stock' }}
+      />,
+    );
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/stores/shop-b/products/test-phone');
+    expect(screen.getByText('ناموجود')).toBeInTheDocument();
   });
 });

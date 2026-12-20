@@ -5,6 +5,8 @@ const nextConfig = {
   poweredByHeader: false,
   compress: true,
   output: 'standalone',
+  turbopack: { root: require('node:path').resolve(__dirname, '..') },
+  outputFileTracingRoot: require('node:path').resolve(__dirname, '..'),
 
   images: {
     remotePatterns: [

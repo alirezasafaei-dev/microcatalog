@@ -4,7 +4,7 @@ import { getToken } from './auth';
 
 export interface MediaObject {
   id: string;
-  objectKey: string;
+  url: string;
   mimeType: string;
   sizeBytes: number;
   width?: number;
@@ -64,7 +64,7 @@ export async function reorderProductMedia(
 ): Promise<void> {
   return fetchAuthApi<void>(`/admin/products/${productId}/media/order`, {
     method: 'PATCH',
-    body: JSON.stringify({ mediaIds }),
+    body: JSON.stringify({ items: mediaIds.map((id, sortOrder) => ({ id, sortOrder })) }),
   });
 }
 
@@ -75,8 +75,4 @@ export async function deleteProductMedia(
   return fetchAuthApi<void>(`/admin/products/${productId}/media/${mediaId}`, {
     method: 'DELETE',
   });
-}
-
-export function getMediaUrl(objectKey: string): string {
-  return `/uploads/${objectKey}`;
 }

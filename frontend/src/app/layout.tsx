@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import '@fontsource/vazirmatn/arabic-400.css';
+import '@fontsource/vazirmatn/arabic-700.css';
 import './globals.css';
 import Footer from '@/components/Footer';
 
@@ -36,7 +38,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fa" dir="rtl">
       <head>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="preconnect" href="https://cdn.jsdelivr.net" />
       </head>
       <body className="antialiased min-h-screen flex flex-col">
         <div className="flex-1">{children}</div>

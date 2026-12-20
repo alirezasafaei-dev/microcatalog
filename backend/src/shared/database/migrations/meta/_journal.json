@@ -50,6 +50,20 @@
       "when": 1783459200000,
       "tag": "0006_growth_team_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1783545600000,
+      "tag": "0007_pilot_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1783632000000,
+      "tag": "0008_order_requests",
+      "breakpoints": true
     }
   ]
 }

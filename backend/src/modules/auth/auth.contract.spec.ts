@@ -1,23 +1,24 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import request from 'supertest';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '../../shared/database/schema';
 import { sql } from 'drizzle-orm';
+import { contractDatabase } from '../../shared/test-utils/contract-database';
 import { createTestApp } from '../../shared/test-utils';
+import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
+import { SmsService } from '../../shared/services/sms/sms.service';
+import { PasswordUtil } from '../../shared/utils/password.util';
 
 describe('Auth API Contract', () => {
   let app: INestApplication;
   let pool: Pool;
+  let db: ReturnType<typeof drizzle<typeof schema>>;
 
   beforeAll(async () => {
-    process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
-    process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
-    const dbPassword = process.env.DB_PASSWORD || 'postgres';
-    const connectionString = process.env.DATABASE_URL ||
-      `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
-    pool = new Pool({ connectionString });
-    const db = drizzle(pool, { schema });
+    pool = new Pool(contractDatabase(process.env));
+    db = drizzle(pool, { schema });
 
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('sessions')} CASCADE;`);
     await db.execute(sql`TRUNCATE TABLE ${sql.identifier('otp_challenges')} CASCADE;`);
@@ -46,10 +47,40 @@ describe('Auth API Contract', () => {
         });
     });
 
-    it('should accept valid international phone', () => {
+    it('rejects an uninvited phone before creating an OTP or an account', async () => {
+      const phone = '+989120000001';
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/otp/request')
+        .send({ phone })
+        .expect(401)
+        .expect((res) => {
+          expect(res.body.error.code).toBe('AUTH_MEMBERSHIP_REQUIRED');
+        });
+
+      const userCount = await db.execute(sql`SELECT count(*)::int AS total FROM users`);
+      const merchantCount = await db.execute(sql`SELECT count(*)::int AS total FROM merchants`);
+      const challengeCount = await db.execute(
+        sql`SELECT count(*)::int AS total FROM otp_challenges WHERE phone = ${phone}`,
+      );
+
+      expect(userCount.rows[0].total).toBe(0);
+      expect(merchantCount.rows[0].total).toBe(0);
+      expect(challengeCount.rows[0].total).toBe(0);
+    });
+
+    it('sends an OTP only to an existing active merchant member', async () => {
+      const merchant = await seedMerchantWithAuth(db, {
+        phone: '+989120000011',
+        slug: 'auth-existing-member',
+      });
+      await db
+        .delete(schema.otpChallenges)
+        .where(sql`${schema.otpChallenges.phone} = ${merchant.phone}`);
+
       return request(app.getHttpServer())
         .post('/api/v1/auth/otp/request')
-        .send({ phone: '+989120000001' })
+        .send({ phone: merchant.phone })
         .expect(201)
         .expect((res) => {
           expect(res.body.success).toBe(true);
@@ -59,32 +90,106 @@ describe('Auth API Contract', () => {
         });
     });
 
+    it('accepts Persian local digits for an approved member', async () => {
+      const merchant = await seedMerchantWithAuth(db, {
+        phone: '+989120000012',
+        slug: 'auth-persian-number-member',
+      });
+      await db
+        .delete(schema.otpChallenges)
+        .where(sql`${schema.otpChallenges.phone} = ${merchant.phone}`);
+
+      return request(app.getHttpServer())
+        .post('/api/v1/auth/otp/request')
+        .send({ phone: '۰۹۱۲۰۰۰۰۰۱۲' })
+        .expect(201);
+    });
+
     it('should enforce resend cooldown', async () => {
+      const merchant = await seedMerchantWithAuth(db, {
+        phone: '+989120000002',
+        slug: 'auth-cooldown-member',
+      });
+      await db
+        .delete(schema.otpChallenges)
+        .where(sql`${schema.otpChallenges.phone} = ${merchant.phone}`);
       await request(app.getHttpServer())
         .post('/api/v1/auth/otp/request')
-        .send({ phone: '+989120000002' })
+        .send({ phone: merchant.phone })
         .expect(201);
 
       return request(app.getHttpServer())
         .post('/api/v1/auth/otp/request')
-        .send({ phone: '+989120000002' })
+        .send({ phone: merchant.phone })
         .expect(400)
         .expect((res) => {
           expect(res.body.error.code).toBe('OTP_RATE_LIMITED');
         });
     });
+
+    it('allows only one simultaneous code and invalidates earlier codes after successful delivery', async () => {
+      const account = await seedMerchantWithAuth(db, {
+        phone: '+989000000018',
+        slug: 'issuer-race',
+      });
+      await db
+        .update(schema.otpChallenges)
+        .set({ createdAt: new Date(Date.now() - 120000) })
+        .where(sql`${schema.otpChallenges.phone} = ${account.phone}`);
+      const issue = () =>
+        request(app.getHttpServer())
+          .post('/api/v1/auth/otp/request')
+          .send({ phone: account.phone });
+      const replies = await Promise.all([issue(), issue()]);
+      expect(replies.map((r) => r.status).sort()).toEqual([201, 400]);
+      const rows = await db.execute(
+        sql`SELECT count(*)::int as n FROM otp_challenges WHERE phone = ${account.phone} AND consumed_at IS NULL`,
+      );
+      expect(rows.rows[0].n).toBe(1);
+    });
+
+    it('never claims success or keeps a usable challenge after delivery failure', async () => {
+      const { phone } = await seedMerchantWithAuth(db, {
+        phone: '+989000000011',
+        slug: 'otp-failure',
+      });
+      await db.delete(schema.otpChallenges).where(sql`${schema.otpChallenges.phone} = ${phone}`);
+      const send = jest
+        .spyOn(SmsService.prototype, 'sendOtp')
+        .mockRejectedValueOnce(new ServiceUnavailableException());
+      try {
+        await request(app.getHttpServer())
+          .post('/api/v1/auth/otp/request')
+          .send({ phone })
+          .expect(503);
+        const remaining = await db
+          .select()
+          .from(schema.otpChallenges)
+          .where(sql`${schema.otpChallenges.phone} = ${phone}`);
+        expect(remaining).toHaveLength(0);
+      } finally {
+        send.mockRestore();
+      }
+    });
   });
 
   describe('POST /api/v1/auth/otp/verify', () => {
     it('should reject invalid OTP', async () => {
+      const merchant = await seedMerchantWithAuth(db, {
+        phone: '+989120000003',
+        slug: 'auth-invalid-otp-member',
+      });
+      await db
+        .delete(schema.otpChallenges)
+        .where(sql`${schema.otpChallenges.phone} = ${merchant.phone}`);
       await request(app.getHttpServer())
         .post('/api/v1/auth/otp/request')
-        .send({ phone: '+989120000003' })
+        .send({ phone: merchant.phone })
         .expect(201);
 
       return request(app.getHttpServer())
         .post('/api/v1/auth/otp/verify')
-        .send({ phone: '+989120000003', otp: '000000' })
+        .send({ phone: merchant.phone, otp: '000000' })
         .expect(401)
         .expect((res) => {
           expect(res.body.error.code).toBe('OTP_INVALID');
@@ -96,6 +201,70 @@ describe('Auth API Contract', () => {
         .post('/api/v1/auth/otp/verify')
         .send({ phone: '+989120000003', otp: 'abc' })
         .expect(400);
+    });
+
+    it('rejects a valid issued OTP when the member is no longer eligible', async () => {
+      const merchant = await seedMerchantWithAuth(db, {
+        phone: '+989120000004',
+        slug: 'auth-revoked-member',
+      });
+      await db
+        .delete(schema.merchantMembers)
+        .where(sql`${schema.merchantMembers.userId} = ${merchant.userId}`);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/otp/verify')
+        .send({ phone: merchant.phone, otp: merchant.otp })
+        .expect(401)
+        .expect((res) => {
+          expect(res.body.error.code).toBe('AUTH_MEMBERSHIP_REQUIRED');
+        });
+
+      const sessionCount = await db.execute(sql`SELECT count(*)::int AS total FROM sessions`);
+      expect(sessionCount.rows[0].total).toBe(0);
+    });
+
+    it('cannot create an account from a valid pre-existing challenge alone', async () => {
+      const phone = '+989000000012';
+      const otp = String(randomInt(100000, 1000000));
+      await db
+        .insert(schema.otpChallenges)
+        .values({
+          phone,
+          otpHash: await PasswordUtil.hash(otp),
+          expiresAt: new Date(Date.now() + 60000),
+        });
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/otp/verify')
+        .send({ phone, otp })
+        .expect(401);
+      const user = await db
+        .select()
+        .from(schema.users)
+        .where(sql`${schema.users.phone} = ${phone}`);
+      const store = await db
+        .select()
+        .from(schema.merchants)
+        .where(sql`${schema.merchants.phone} = ${phone}`);
+      expect(user).toHaveLength(0);
+      expect(store).toHaveLength(0);
+    });
+
+    it('counts simultaneous wrong attempts atomically and consumes a correct code only once', async () => {
+      const { phone, otp } = await seedMerchantWithAuth(db, {
+        phone: '+989000000013',
+        slug: 'otp-use-once',
+      });
+      const verify = (value: string) =>
+        request(app.getHttpServer()).post('/api/v1/auth/otp/verify').send({ phone, otp: value });
+      await Promise.all([verify('000000').expect(401), verify('000000').expect(401)]);
+      const [challenge] = await db
+        .select()
+        .from(schema.otpChallenges)
+        .where(sql`${schema.otpChallenges.phone} = ${phone}`);
+      expect(challenge.attemptCount).toBe(2);
+      const replies = await Promise.all([verify(otp), verify(otp)]);
+      expect(replies.map((r) => r.status).sort()).toEqual([201, 401]);
     });
   });
 
@@ -122,9 +291,7 @@ describe('Auth API Contract', () => {
 
   describe('DELETE /api/v1/auth/session', () => {
     it('should reject without auth token', () => {
-      return request(app.getHttpServer())
-        .delete('/api/v1/auth/session')
-        .expect(401);
+      return request(app.getHttpServer()).delete('/api/v1/auth/session').expect(401);
     });
   });
 });

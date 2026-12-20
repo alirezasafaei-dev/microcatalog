@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { PlatformService } from './platform.service';
+import { PlatformService, type PlatformActor } from './platform.service';
 import { BaseResponseDto } from '../../shared/dto/base-response.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { PlatformAdminGuard } from '../auth/guards/platform-admin.guard';
@@ -62,10 +62,9 @@ export class PlatformController {
   async updateMerchantStatus(
     @Param('id') id: string,
     @Body() dto: UpdateMerchantStatusDto,
-    @Req() req: Request,
+    @Req() actor: PlatformActor,
   ): Promise<BaseResponseDto<unknown>> {
-    const userId = (req as unknown as { userId: string }).userId;
-    const data = await this.platformService.updateMerchantStatus(id, dto.status, userId);
+    const data = await this.platformService.updateMerchantStatus(id, dto.status, actor);
     return new BaseResponseDto(data);
   }
 
@@ -74,10 +73,9 @@ export class PlatformController {
   @ApiOperation({ summary: 'Impersonate merchant owner (super_admin only)' })
   async impersonate(
     @Param('id') id: string,
-    @Req() req: Request,
+    @Req() actor: PlatformActor,
   ): Promise<BaseResponseDto<unknown>> {
-    const userId = (req as unknown as { userId: string }).userId;
-    const data = await this.platformService.impersonateMerchant(id, userId);
+    const data = await this.platformService.impersonateMerchant(id, actor);
     return new BaseResponseDto(data);
   }
 

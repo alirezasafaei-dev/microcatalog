@@ -1,9 +1,11 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
+import { SmsService } from '../../shared/services/sms/sms.service';
 import request from 'supertest';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { sql, eq } from 'drizzle-orm';
 import * as schema from '../../shared/database/schema';
+import { contractDatabase } from '../../shared/test-utils/contract-database';
 import { createTestApp } from '../../shared/test-utils';
 import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
 
@@ -33,11 +35,7 @@ describe('Team API Contract', () => {
   }
 
   beforeAll(async () => {
-    const dbPassword = process.env.DB_PASSWORD || 'postgres';
-    const connectionString =
-      process.env.DATABASE_URL ||
-      `postgresql://${process.env.DB_USER || 'postgres'}:${dbPassword}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'app_db'}`;
-    pool = new Pool({ connectionString });
+    pool = new Pool(contractDatabase(process.env));
     await resetTables();
     app = await createTestApp();
   });
@@ -80,6 +78,14 @@ describe('Team API Contract', () => {
         expect(res.body.data.length).toBeGreaterThanOrEqual(1);
       });
 
+    const send = jest.spyOn(SmsService.prototype, 'sendTeamInvite').mockRejectedValueOnce(new ServiceUnavailableException());
+    try {
+      await request(app.getHttpServer()).post('/api/v1/admin/team/invites')
+        .set('Authorization', `Bearer ${token}`).send({phone:'+989000000014',role:'editor'}).expect(503);
+      const pending = await db.select().from(schema.merchantInvites).where(eq(schema.merchantInvites.merchantId,owner.merchantId));
+      expect(pending).toHaveLength(0);
+    } finally { send.mockRestore(); }
+
     await request(app.getHttpServer())
       .post('/api/v1/admin/team/invites')
       .set('Authorization', `Bearer ${token}`)
@@ -101,7 +107,7 @@ describe('Team API Contract', () => {
 
     await request(app.getHttpServer())
       .get('/api/v1/public/resolve-host')
-      .query({ host: 'sub-store.microcatalog.ir' })
+      .query({ host: `sub-store.${process.env.BASE_DOMAIN || 'microcatalog.ir'}` })
       .expect(200)
       .expect((res) => {
         expect(res.body.data.type).toBe('subdomain');

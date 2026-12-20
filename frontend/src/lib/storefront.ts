@@ -23,7 +23,7 @@ export interface StorefrontData {
 }
 
 export async function getMerchantPublicProfile(slug: string): Promise<MerchantPublicProfile> {
-  return fetchApi<MerchantPublicProfile>(`/public/merchants/${slug}`);
+  return fetchApi<MerchantPublicProfile>(`/public/merchants/${encodeURIComponent(slug)}`, { cache: 'no-store' });
 }
 
 export async function getMerchantProducts(

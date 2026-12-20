@@ -2,7 +2,7 @@
 import { defineConfig } from 'drizzle-kit';
 import * as dotenv from 'dotenv';
 
-dotenv.config();
+if (process.env.NODE_ENV !== 'test' && process.env.MC_ISOLATED !== 'true') dotenv.config();
 
 export default defineConfig({
   schema: './src/shared/database/schema/index.ts',

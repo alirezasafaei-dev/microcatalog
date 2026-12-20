@@ -81,8 +81,8 @@ export async function logout(): Promise<void> {
   const token = getToken();
   if (token) {
     try {
-      await fetchApi<{ success: boolean; message: string }>('/auth/logout', {
-        method: 'POST',
+      await fetchApi<{ success: boolean; message: string }>('/auth/session', {
+        method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
     } catch {

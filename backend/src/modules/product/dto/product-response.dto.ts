@@ -58,6 +58,9 @@ export class ProductResponseDto {
   slug: string;
 
   @ApiProperty({ required: false })
+  merchantSlug?: string;
+
+  @ApiProperty({ required: false })
   summary?: string;
 
   @ApiProperty({ required: false })
@@ -115,6 +118,9 @@ export class ProductListResponseDto {
 
   @ApiProperty()
   slug: string;
+
+  @ApiProperty({ required: false })
+  merchantSlug?: string;
 
   @ApiProperty()
   title: string;

@@ -28,6 +28,7 @@ export default function Breadcrumbs() {
   const items: BreadcrumbItem[] = [{ label: 'خانه', href: '/' }];
 
   segments.forEach((segment, i) => {
+    if (segments[0] === 'stores' && (i === 0 || (i === 2 && segment === 'products'))) return;
     const href = '/' + segments.slice(0, i + 1).join('/');
     const isLast = i === segments.length - 1;
     const label = ROUTE_LABELS[segment] || decodeURIComponent(segment);
