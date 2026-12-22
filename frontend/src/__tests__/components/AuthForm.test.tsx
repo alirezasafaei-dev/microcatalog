@@ -33,6 +33,16 @@ it('requests delivery and waits for the user to type the received code', async (
   expect(verify).toHaveBeenCalledWith('09000000071', '654321');
 });
 
+it('never sends a message or verifies when changing an existing code back to the phone step', () => {
+  enterPhone();
+  fireEvent.click(screen.getByRole('button', { name: 'کد ورود دارم' }));
+  expect(screen.getByLabelText('کد تأیید')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'تغییر شماره موبایل' }));
+  expect(screen.getByLabelText('شماره موبایل')).toBeInTheDocument();
+  expect(request).not.toHaveBeenCalled();
+  expect(verify).not.toHaveBeenCalled();
+});
+
 it('keeps the phone form available when actual delivery fails', async () => {
   request.mockRejectedValue(new Error('provider unavailable'));
   enterPhone();

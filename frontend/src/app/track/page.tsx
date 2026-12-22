@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { getPublicOrderStatus, type OrderStatus } from '@/lib/orders';
 
@@ -49,9 +50,12 @@ export default function TrackOrderPage(): JSX.Element {
   };
 
   return (
-    <main className="mx-auto max-w-md px-4 py-12" dir="rtl">
+    <main className="mx-auto max-w-lg px-5 py-16" dir="rtl">
+      <div className="dl-kicker mb-3">رسید خریدار</div>
       <h1 className="text-2xl font-bold text-gray-900">پیگیری درخواست سفارش</h1>
-      <p className="mt-2 text-sm text-gray-600">فقط وضعیت درخواست نمایش داده می‌شود.</p>
+      <p className="mt-2 text-sm text-gray-600">
+        کد ۳۲ نویسه‌ای روی رسید را وارد کنید. فقط وضعیت درخواست نمایش داده می‌شود.
+      </p>
       <form
         className="mt-6 space-y-3 rounded-lg border border-gray-200 bg-white p-4"
         onSubmit={handleSubmit}
@@ -93,6 +97,9 @@ export default function TrackOrderPage(): JSX.Element {
           {loading ? 'در حال پیگیری...' : 'پیگیری'}
         </button>
       </form>
+      <Link href="/support" className="dl-textlink mt-4">
+        برای پیگیری کمک می‌خواهم
+      </Link>
     </main>
   );
 }

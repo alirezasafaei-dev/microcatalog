@@ -57,6 +57,28 @@ export class AdminOrderController {
     return this.orders.list(req.merchantId, query);
   }
 
+  @Get('export.pdf')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async downloadPdf(@Req() req: { merchantId: string }, @Res() res: Response) {
+    const data = await this.orders.exportReport(req.merchantId, 'pdf');
+    res
+      .set('Cache-Control', 'private, no-store')
+      .attachment('dokanlink-orders.pdf')
+      .type('application/pdf')
+      .send(data);
+  }
+
+  @Get('export.xlsx')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async downloadExcel(@Req() req: { merchantId: string }, @Res() res: Response) {
+    const data = await this.orders.exportReport(req.merchantId, 'xlsx');
+    res
+      .set('Cache-Control', 'private, no-store')
+      .attachment('dokanlink-orders.xlsx')
+      .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .send(data);
+  }
+
   @Get('export.csv')
   async download(@Req() req: { merchantId: string }, @Res() res: Response) {
     const csv = await this.orders.exportCsv(req.merchantId);

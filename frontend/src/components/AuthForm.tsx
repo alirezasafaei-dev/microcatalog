@@ -37,6 +37,7 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
 
   const handleVerifyOtp = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading || !otp.trim()) return;
     setError('');
     setLoading(true);
     try {
@@ -54,10 +55,14 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
       <h1 className="text-xl font-bold text-center text-gray-900 mb-2">{title}</h1>
       {subtitle && <p className="text-sm text-center text-gray-600 mb-6">{subtitle}</p>}
 
-      {error && <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">{error}</div>}
+      {error && (
+        <div role="alert" className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">
+          {error}
+        </div>
+      )}
 
       {step === 'phone' ? (
-        <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4">
+        <form key="phone" onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4">
           <div>
             <label htmlFor="member-phone" className="block text-sm font-medium text-gray-700 mb-1">
               شماره موبایل
@@ -75,7 +80,7 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
             />
           </div>
           <p className="text-sm text-gray-600">
-            کد یک‌بارمصرف را از مسیر امن دعوت دریافت کنید. اعتبار کد پنج دقیقه است.
+            کد ورود با پیامک ارسال می‌شود و پنج دقیقه اعتبار دارد.
           </p>
           <button
             type="submit"
@@ -87,7 +92,8 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
           <button
             type="button"
             disabled={loading || !phone.trim()}
-            onClick={() => {
+            onClick={(event) => {
+              event.preventDefault();
               setError('');
               setStep('otp');
             }}
@@ -98,17 +104,21 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
         </form>
       ) : (
         <form
+          key="otp"
           onSubmit={(e) => {
             void handleVerifyOtp(e);
           }}
           className="space-y-4"
         >
           <div>
+            <p className="mb-3 text-sm text-gray-600">
+              کد شش‌رقمی پیامک را اینجا وارد کنید. کد را با کسی به اشتراک نگذارید.
+            </p>
             <label htmlFor="member-otp" className="block text-sm font-medium text-gray-700 mb-1">
               کد تأیید
             </label>
             <input
-              type="text"
+              type="password"
               id="member-otp"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -130,7 +140,9 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
           </button>
           <button
             type="button"
-            onClick={() => {
+            disabled={loading}
+            onClick={(event) => {
+              event.preventDefault();
               setStep('phone');
               setOtp('');
               setError('');

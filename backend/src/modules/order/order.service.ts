@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { and, count, desc, eq, gt, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
@@ -12,6 +17,8 @@ import { PaginationDto } from '../../shared/dto/pagination.dto';
 import { privatePhones, publicMerchant, publicText } from '../merchant/public-merchant';
 import { parseProductPrice } from '../product/product-price';
 import { DecideOrderDto, RequestOrderDto } from './order.dto';
+import { ordersPdf } from './order-pdf';
+import { ordersWorkbook } from './order-workbook';
 
 const panelFields = {
   id: orderRequests.id,
@@ -188,6 +195,14 @@ export class OrderService {
     const [found] = await db.select({ id: orderRequests.id }).from(orderRequests).where(scoped);
     if (!found) throw new NotFoundException();
     throw new ConflictException('این درخواست قبلاً تعیین تکلیف شده است.');
+  }
+
+  async exportReport(merchantId: string, format: 'pdf' | 'xlsx') {
+    // Limit expensive renders without silently truncating the merchant's report.
+    const limit = format === 'pdf' ? 1000 : 10000;
+    const rows = await this.panelQuery(merchantId).limit(limit + 1);
+    if (rows.length > limit) throw new PayloadTooLargeException();
+    return format === 'pdf' ? ordersPdf(rows) : ordersWorkbook(rows);
   }
 
   async exportCsv(merchantId: string) {

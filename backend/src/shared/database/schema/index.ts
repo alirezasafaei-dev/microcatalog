@@ -9,3 +9,4 @@ export * from './audit.schema';
 export * from './billing.schema';
 export * from './growth.schema';
 export * from './order.schema';
+export * from './support.schema';

@@ -175,7 +175,7 @@ export async function pilotRuntime({ apiOnly = false } = {}) {
     });
   }
   const jwt = randomBytes(48).toString('hex');
-  async function boot(name = db.database) {
+  async function boot(name = db.database, supportOperator) {
     if (!/^mc6_(e2e|restore|dryrun)(_[a-z0-9]+)?$/.test(name)) throw new Error('Invalid database');
     await ensureFree(apiPort);
     if (!apiOnly) await ensureFree(webPort);
@@ -186,6 +186,9 @@ export async function pilotRuntime({ apiOnly = false } = {}) {
       MC_ISOLATED: 'true',
       BASE_URL: origin,
       FRONTEND_URL: origin,
+      DOKANLINK_COOKIE_SESSION: process.env.MC_SECURE_COOKIES === 'yes' ? 'true' : 'false',
+      OWNER_ONLY_LAUNCH: process.env.MC_SECURE_COOKIES === 'yes' ? 'true' : 'false',
+      ...(supportOperator ? { SUPPORT_OPERATOR_USER_ID: supportOperator } : {}),
       API_PREFIX: 'api/v1',
       JWT_SECRET: jwt,
       DB_HOST: loopback,

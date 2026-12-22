@@ -1,14 +1,15 @@
-import Link from 'next/link';
+import PageIntro, { TextLink } from '@/components/PageIntro';
 import { getPublicPlans, type PublicPlan } from '@/lib/billing';
+import { pageMetadata } from '@/lib/site';
+import SiteIcon from '@/components/SiteIcon';
 
-function formatPrice(plan: PublicPlan): string {
-  if (plan.priceMonthlyToman === 0) return 'رایگان';
-  return `${new Intl.NumberFormat('fa-IR').format(plan.priceMonthlyToman)} تومان / ماه`;
-}
+export const metadata = pageMetadata('/pricing');
+export const dynamic = 'force-dynamic';
 
-function formatLimit(value: number | null, unit: string): string {
-  if (value === null) return 'نامحدود';
-  return `${new Intl.NumberFormat('fa-IR').format(value)} ${unit}`;
+function formatPrice(plan: PublicPlan) {
+  return plan.priceMonthlyToman === 0
+    ? 'رایگان'
+    : plan.priceMonthlyToman.toLocaleString('fa-IR') + ' تومان در ماه';
 }
 
 export default async function PricingPage() {
@@ -16,56 +17,49 @@ export default async function PricingPage() {
   try {
     plans = await getPublicPlans();
   } catch {
-    plans = [];
+    // Do not display hard-coded or stale offers when the plan service is unavailable.
   }
-
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="text-center mb-10">
-        <h1 className="text-3xl font-bold text-gray-900 mb-3">تعرفه‌ها</h1>
-        <p className="text-gray-600 max-w-2xl mx-auto">
-          با پلن رایگان شروع کنید و هر زمان که نیاز داشتید ارتقا دهید. پرداخت امن با زرین‌پال.
+    <PageIntro
+      label="تعرفه‌ها"
+      title="ظرفیت هر ویترین"
+      wide
+      intro="تعداد محصولات و فضای تصاویر هر طرح را مقایسه کنید. دسترسی فروشندگان فعلاً دعوتی و محدود به مالک است."
+    >
+      <div className="dl-note">
+        این تعرفه‌ها برای اطلاع از ظرفیت طرح‌هاست. ثبت‌نام عمومی، خرید و ارتقای آنلاین غیرفعال است.
+        برای دیدن نمونه ویترین یا پیگیری سفارش هزینه‌ای نمی‌پردازید.
+      </div>
+      {plans.length ? (
+        <div className="dl-boxes">
+          {plans.map((plan) => (
+            <section key={plan.code} className="dl-box">
+              <h2>طرح {plan.name}</h2>
+              <strong>{formatPrice(plan)}</strong>
+              <ul>
+                <li>
+                  <SiteIcon name="tick" />
+                  {plan.productLimit === null
+                    ? 'تعداد محصول نامحدود'
+                    : 'تا ' + plan.productLimit.toLocaleString('fa-IR') + ' محصول'}
+                </li>
+                <li>
+                  <SiteIcon name="tick" />
+                  {plan.storageLimitMb.toLocaleString('fa-IR')} مگابایت فضا
+                </li>
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <p className="dl-end" role="status">
+          دریافت تعرفه‌ها فعلاً ممکن نیست. <a href="/pricing">تلاش مجدد</a>
         </p>
+      )}
+      <div className="dl-end">
+        <TextLink href="/showcase">مشاهدهٔ نمونه ویترین</TextLink>
+        <TextLink href="/faq">پرسش‌های متداول</TextLink>
       </div>
-
-      <div className="grid gap-6 md:grid-cols-3">
-        {plans.map((plan) => (
-          <div
-            key={plan.code}
-            className={`rounded-xl border p-6 flex flex-col ${
-              plan.code === 'basic'
-                ? 'border-blue-500 shadow-lg ring-2 ring-blue-100'
-                : 'border-gray-200 bg-white'
-            }`}
-          >
-            <h2 className="text-xl font-bold text-gray-900">{plan.name}</h2>
-            <p className="text-2xl font-semibold text-blue-600 mt-3">{formatPrice(plan)}</p>
-            <p className="text-sm text-gray-600 mt-2 flex-grow">{plan.description}</p>
-            <ul className="mt-6 space-y-2 text-sm text-gray-700">
-              <li>محصول: {formatLimit(plan.productLimit, 'عدد')}</li>
-              <li>فضای ذخیره: {formatLimit(plan.storageLimitMb, 'مگابایت')}</li>
-            </ul>
-            <Link
-              href={plan.code === 'free' ? '/signup' : '/signup'}
-              className={`mt-6 block text-center py-2 rounded-md font-medium ${
-                plan.code === 'free'
-                  ? 'bg-gray-100 text-gray-900 hover:bg-gray-200'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
-              }`}
-            >
-              {plan.code === 'free' ? 'شروع رایگان' : 'انتخاب پلن'}
-            </Link>
-          </div>
-        ))}
-      </div>
-
-      <p className="text-center text-sm text-gray-500 mt-8">
-        پس از ثبت‌نام، ارتقا به پلن‌های پولی از بخش{' '}
-        <Link href="/admin/settings/billing" className="text-blue-600 hover:underline">
-          صورتحساب
-        </Link>{' '}
-        در پنل مدیریت انجام می‌شود.
-      </p>
-    </div>
+    </PageIntro>
   );
 }

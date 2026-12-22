@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { isAuthenticated, logout, getSession, isPlatformAdmin } from '@/lib/auth';
-import ToastContainer from '@/components/Toast';
+import { supportAccess } from '@/lib/support';
+import ToastContainer, { showToast } from '@/components/Toast';
 
 const navItems = [
   {
@@ -55,6 +56,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [hasInbox, setHasInbox] = useState(false);
   const [showPlatformLink, setShowPlatformLink] = useState(false);
 
   useEffect(() => {
@@ -65,6 +67,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (!isAuthenticated()) {
       router.replace('/admin/login');
     } else {
+      void supportAccess()
+        .then(({ enabled }) => setHasInbox(enabled))
+        .catch(() => setHasInbox(false));
       void getSession()
         .then((s) => setShowPlatformLink(isPlatformAdmin(s.user.platformRole)))
         .catch(() => setShowPlatformLink(false));
@@ -73,8 +78,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [pathname, router]);
 
   const handleLogout = async () => {
-    await logout();
-    router.replace('/admin/login');
+    try {
+      await logout();
+      router.replace('/admin/login');
+    } catch {
+      showToast('error', 'خروج کامل نشد. اتصال را بررسی کنید و دوباره خروج را بزنید.');
+    }
   };
 
   if (!ready) {
@@ -108,7 +117,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         }`}
       >
         <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900">پنل مدیریت</h2>
+          <h2 className="text-lg font-bold text-gray-900">پنل دکان‌لینک</h2>
           <button
             onClick={() => setSidebarOpen(false)}
             className="lg:hidden p-1 text-gray-500 hover:text-gray-700"
@@ -124,35 +133,54 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </svg>
           </button>
         </div>
-        <nav className="flex-1 p-4 space-y-1">
-          {navItems.map((item) => {
-            const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium ${
-                  isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'
-                }`}
-              >
-                <svg
-                  className="w-5 h-5 shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+        <nav aria-label="منوی پنل فروشنده" className="flex-1 p-4 space-y-1">
+          {navItems
+            .filter(
+              (item) =>
+                process.env.NEXT_PUBLIC_OWNER_ONLY_LAUNCH !== 'true' ||
+                !['/admin/settings/team', '/admin/settings/domains'].includes(item.href),
+            )
+            .map((item) => {
+              const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium ${
+                    isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'
+                  }`}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.5}
-                    d={item.icon}
-                  />
-                </svg>
-                {item.label}
-              </Link>
-            );
-          })}
+                  <svg
+                    className="w-5 h-5 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.5}
+                      d={item.icon}
+                    />
+                  </svg>
+                  {item.label}
+                </Link>
+              );
+            })}
+          {hasInbox && (
+            <Link
+              href="/admin/support"
+              onClick={() => setSidebarOpen(false)}
+              className="block rounded-md px-3 py-3 text-sm text-gray-800 hover:bg-gray-100"
+            >
+              صندوق پشتیبانی
+            </Link>
+          )}
+          <Link href="/guide" className="block px-3 py-3 text-sm text-gray-700 hover:bg-gray-100">
+            راهنمای شروع
+          </Link>
         </nav>
         <div className="p-4 border-t border-gray-200 space-y-1">
           {showPlatformLink ? (
@@ -208,7 +236,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               />
             </svg>
           </button>
-          <h2 className="text-lg font-bold text-gray-900">پنل مدیریت</h2>
+          <h2 className="text-lg font-bold text-gray-900">پنل دکان‌لینک</h2>
         </div>
 
         <main className="p-4 sm:p-6">{children}</main>

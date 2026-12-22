@@ -9,6 +9,7 @@ import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { MerchantModule } from './modules/merchant/merchant.module';
 import { ProductModule } from './modules/product/product.module';
+import { SupportModule } from './modules/support/support.module';
 import { OrderModule } from './modules/order/order.module';
 import { CategoryModule } from './modules/category/category.module';
 import { MediaModule } from './modules/media/media.module';
@@ -43,6 +44,7 @@ import { TeamModule } from './modules/team/team.module';
     MerchantModule,
     ProductModule,
     OrderModule,
+    SupportModule,
     CategoryModule,
     MediaModule,
     BillingModule,

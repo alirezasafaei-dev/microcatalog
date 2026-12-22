@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import AuthForm from '@/components/AuthForm';
 import { getOnboardingStatus } from '@/lib/onboarding';
 
@@ -21,7 +22,11 @@ export default function AdminLoginPage() {
       return;
     }
 
-    if (redirect && redirect.startsWith('/admin')) {
+    if (
+      redirect &&
+      /^\/admin(?:\/[a-zA-Z0-9_-]+)*$/.test(redirect) &&
+      redirect !== '/admin/login'
+    ) {
       router.push(redirect);
       return;
     }
@@ -29,12 +34,19 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <main className="dl-auth">
       <AuthForm
-        title="ورود به پنل مدیریت"
-        subtitle="ورود فقط برای اعضای دعوت‌شده فعال است."
-        onSuccess={() => { void handleSuccess(); }}
+        title="ورود فروشنده"
+        subtitle="ورود دعوتی است. در این مرحله فقط شمارهٔ مالک فعال است."
+        footer={
+          <Link href="/support" className="dl-under">
+            برای ورود کمک می‌خواهم
+          </Link>
+        }
+        onSuccess={() => {
+          void handleSuccess();
+        }}
       />
-    </div>
+    </main>
   );
 }

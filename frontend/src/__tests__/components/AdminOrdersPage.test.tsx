@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AdminOrdersPage from '@/app/admin/orders/page';
-import { getAdminOrders, updateAdminOrderStatus } from '@/lib/orders';
+import { downloadAdminOrders, getAdminOrders, updateAdminOrderStatus } from '@/lib/orders';
 
 jest.mock('@/lib/orders', () => ({
   getAdminOrders: jest.fn(),
   updateAdminOrderStatus: jest.fn(),
-  downloadAdminOrdersCsv: jest.fn(),
+  downloadAdminOrders: jest.fn(),
 }));
 
 describe('AdminOrdersPage', () => {
@@ -18,6 +18,33 @@ describe('AdminOrdersPage', () => {
     expect(screen.queryByText('درخواستی ثبت نشده است.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
     expect(await screen.findByText('درخواستی ثبت نشده است.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['PDF', 'pdf'],
+    ['اکسل', 'xlsx'],
+    ['CSV', 'csv'],
+  ])('downloads all orders as %s and prevents repeat clicks', async (label, format) => {
+    (getAdminOrders as jest.Mock).mockResolvedValueOnce({ items: [], meta: { totalPages: 0 } });
+    (downloadAdminOrders as jest.Mock).mockResolvedValueOnce(undefined);
+    render(<AdminOrdersPage />);
+    await screen.findByText('درخواستی ثبت نشده است.');
+    fireEvent.click(screen.getByRole('button', { name: 'دریافت ' + label }));
+    expect(screen.getByRole('button', { name: 'در حال ساخت…' })).toBeDisabled();
+    expect(downloadAdminOrders).toHaveBeenLastCalledWith(format);
+    expect(await screen.findByText(/پوشهٔ دانلودها/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'دریافت ' + label })).toBeEnabled();
+  });
+
+  it('keeps orders visible after a failed download', async () => {
+    (getAdminOrders as jest.Mock).mockResolvedValueOnce({ items: [], meta: { totalPages: 0 } });
+    (downloadAdminOrders as jest.Mock).mockRejectedValueOnce(new Error('تلاش دوباره'));
+    render(<AdminOrdersPage />);
+    await screen.findByText('درخواستی ثبت نشده است.');
+    fireEvent.click(screen.getByRole('button', { name: 'دریافت اکسل' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('تلاش دوباره');
+    expect(screen.getByRole('button', { name: 'دریافت PDF' })).toBeEnabled();
+    expect(screen.getByText('درخواستی ثبت نشده است.')).toBeInTheDocument();
   });
 
   it('refreshes a decision after an uncertain response and never offers to decide it twice', async () => {

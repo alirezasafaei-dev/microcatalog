@@ -8,6 +8,7 @@ const { chromium } = fromFrontend('playwright');
 const { Pool } = fromBackend('pg');
 const { drizzle } = fromBackend('drizzle-orm/node-postgres');
 const sharp = fromBackend('sharp');
+const { unzipSync, strFromU8 } = fromBackend('fflate');
 const { issueMemberCode } = fromBackend('./dist/modules/auth/member-code');
 const { seedMerchant } = fromBackend('./dist/shared/test-utils/auth-seed');
 const pool = new Pool(database());
@@ -127,7 +128,18 @@ async function setupSeller(index, title, amount, color) {
   const page = await newPage();
   await go(page, '/admin/login');
   await page.locator('#member-phone').fill(digits('0' + phone.slice(3)));
+  let unexpectedAuth = 0;
+  const countSubmission = (req) => {
+    if (req.url().includes('/auth/otp/')) unexpectedAuth++;
+  };
+  page.on('request', countSubmission);
   await button(page, 'کد ورود دارم').click();
+  await button(page, 'تغییر شماره موبایل').click();
+  await page.locator('#member-phone').waitFor();
+  await button(page, 'کد ورود دارم').click();
+  await page.locator('#member-otp').waitFor();
+  page.off('request', countSubmission);
+  check(unexpectedAuth === 0, 'Switching sign-in steps submitted credentials');
   await page.locator('#member-otp').fill(digits(otp));
   await button(page, 'تأیید و ادامه').click();
   await page.waitForURL(origin + '/admin/onboarding');
@@ -141,8 +153,24 @@ async function setupSeller(index, title, amount, color) {
     .first()
     .waitFor();
   const session = await page.evaluate(() => localStorage.getItem('microcatalog_token'));
-  check(session?.length > 32, 'No authenticated session');
-  privateValues.push(session);
+  if (process.env.MC_SECURE_COOKIES === 'yes') {
+    const credentials = await page.context().cookies(origin);
+    const cookie = credentials.find((item) => item.name === '__Host-dl_session');
+    check(
+      !session && cookie?.httpOnly && cookie.secure && cookie.sameSite === 'Strict',
+      'Unprotected browser credential',
+    );
+    check(
+      !(await page.evaluate(() => document.cookie.includes('__Host-dl_session'))),
+      'Session visible to client scripts',
+    );
+    const active = await api(page, '/auth/session');
+    check(active.status === 200 && !('token' in active.data), 'Credential leaked in JSON');
+    privateValues.push(cookie.value);
+  } else {
+    check(session?.length > 32, 'No authenticated session');
+    privateValues.push(session);
+  }
 
   step('seller ' + tag + ' category and product creation');
   await go(page, '/admin/categories/new');
@@ -181,6 +209,7 @@ async function setupSeller(index, title, amount, color) {
     slug,
     contact,
     merchantId: account.merchantId,
+    userId: account.userId,
     productPath: '/stores/' + slug + '/products/cup',
     orderPath: '/public/stores/' + slug + '/orders',
   };
@@ -277,8 +306,15 @@ async function order(page, shop, loseResponse) {
 }
 
 async function decide(shop, other, action, label) {
+  await shop.page.setViewportSize({ width: 360, height: 850 });
   await go(shop.page, '/admin/orders');
   await text(shop.page, shop.title);
+  await fits(shop.page);
+  check(
+    (await shop.page.locator('a[href^="tel:"]').getAttribute('href')) === 'tel:' + shop.contact,
+    'Incorrect buyer contact link',
+  );
+  await snap(shop.page, shop.slug + '-orders-mobile');
   const body = await shop.page.locator('body').innerText();
   check(
     body.includes(shop.contact) && !body.includes(other.contact) && !body.includes(other.title),
@@ -303,6 +339,37 @@ async function decide(shop, other, action, label) {
     'Unsafe or incorrectly scoped CSV',
   );
   await file.delete();
+  for (const [label, ext] of [
+    ['دریافت PDF', 'pdf'],
+    ['دریافت اکسل', 'xlsx'],
+  ]) {
+    const pending = shop.page.waitForEvent('download');
+    await button(shop.page, label).click();
+    const report = await pending;
+    check(report.suggestedFilename().endsWith('.' + ext), 'Incorrect file extension');
+    const data = await readFile(await report.path());
+    if (ext === 'pdf') {
+      check(
+        data.subarray(0, 5).toString() === '%PDF-' && data.includes('/FontFile2'),
+        'Missing embedded PDF font',
+      );
+    } else {
+      const sheet = strFromU8(unzipSync(data)['xl/worksheets/sheet1.xml']);
+      check(
+        sheet.includes(shop.contact.replace('+98', '0')) &&
+          !sheet.includes(other.contact.replace('+98', '0')) &&
+          sheet.includes(shop.title) &&
+          !sheet.includes(other.title) &&
+          sheet.includes(String(shop.amount)) &&
+          sheet.includes(action === 'تأیید' ? 'تأیید شده' : 'رد شده') &&
+          sheet.includes('autoFilter ref="A3:J4"'),
+        'Unsafe or incorrectly scoped spreadsheet',
+      );
+    }
+    await report.delete();
+  }
+  await shop.page.setViewportSize({ width: 1440, height: 960 });
+  await fits(shop.page);
 }
 
 async function run() {
@@ -358,7 +425,7 @@ async function run() {
     'Cross-shop status update',
   );
   check((await api(buyerB, '/admin/orders')).status === 401, 'Guest read admin orders');
-  step('seller decisions, scoped CSV and anonymous tracking');
+  step('seller decisions, scoped PDF/Excel/CSV and anonymous tracking');
   await decide(a, b, 'تأیید', 'تأیید شده');
   await decide(b, a, 'رد', 'رد شده');
   for (const [page, label] of [
@@ -389,9 +456,62 @@ async function run() {
     'Unavailable item accepted',
   );
   await snap(buyerA, 'unavailable');
+  if (process.env.MC_SECURE_COOKIES === 'yes') {
+    step('restart isolated services and verify persisted sessions, media and decisions');
+    await runtime.stopChildren();
+    await runtime.boot(undefined, a.userId);
+    check(
+      (await api(a.page, '/admin/orders')).data.items[0].status === 'confirmed',
+      'Lost order after restart',
+    );
+    check(
+      (await api(buyerB, '/public/orders/track', 'POST', { trackingCode: codeB })).data.status ===
+        'rejected',
+      'Lost receipt after restart',
+    );
+    await go(buyerA, a.productPath);
+    await imageReady(buyerA, 'main img');
+    step('support message, operator-only reply and private follow-up');
+    const question = 'چطور وضعیت یک درخواست را پیگیری کنم؟';
+    const reply = 'صفحه پیگیری سفارش را باز کنید و کد درخواست را وارد کنید.';
+    const guest = await newPage(360);
+    await go(guest, '/contact');
+    await guest.locator('textarea').fill(question);
+    await button(guest, 'ارسال پیام').click();
+    await text(guest, 'پیام شما ثبت شد');
+    const receipt = await guest.locator('main code').innerText();
+    check(
+      /^[a-f0-9]{32}$/.test(receipt) && !guest.url().includes(receipt),
+      'Invalid support receipt',
+    );
+    privateValues.push(receipt, question, reply);
+    await fits(guest);
+    check((await api(b.page, '/admin/support')).status === 403, 'Other merchant accessed inbox');
+    await go(a.page, '/admin/support');
+    await text(a.page, question);
+    await a.page.locator('textarea').fill(reply);
+    const answered = a.page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().includes('/admin/support/'),
+    );
+    await button(a.page, 'ثبت پاسخ نهایی').click();
+    check((await answered).ok(), 'Reply was not saved');
+    await go(guest, '/support#follow-up');
+    await guest.locator('main input').fill(receipt);
+    await button(guest, 'دیدن پاسخ').click();
+    await text(guest, reply);
+    await fits(guest);
+    check(!guest.url().includes(receipt), 'Support code in URL');
+  }
   step('server-side logout, no external browser traffic or sensitive logs');
   await button(a.page, 'خروج').click();
   await a.page.waitForURL(origin + '/admin/login');
+  if (process.env.MC_SECURE_COOKIES === 'yes') {
+    check(
+      !(await a.page.context().cookies(origin)).some((item) => item.name === '__Host-dl_session'),
+      'Logout cookie still active',
+    );
+  }
   check(
     (
       await pool.query(

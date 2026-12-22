@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  downloadAdminOrdersCsv,
+  downloadAdminOrders,
+  type OrderExport,
   getAdminOrders,
   updateAdminOrderStatus,
   type AdminOrder,
@@ -15,7 +16,7 @@ const labels: Record<OrderStatus, string> = {
   rejected: 'رد شده',
 };
 
-function formatPrice(value: number): string {
+function formatPrice(value: number | bigint): string {
   return new Intl.NumberFormat('fa-IR').format(value);
 }
 
@@ -26,6 +27,8 @@ export default function AdminOrdersPage(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
+  const [exporting, setExporting] = useState<OrderExport | null>(null);
+  const [exportNotice, setExportNotice] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -68,12 +71,22 @@ export default function AdminOrdersPage(): JSX.Element {
     await load();
   };
 
-  const exportCsv = async () => {
+  const exportOrders = async (format: OrderExport) => {
+    if (exporting) return;
+    setExporting(format);
+    setExportNotice('');
     setError('');
     try {
-      await downloadAdminOrdersCsv();
+      await downloadAdminOrders(format);
+      setExportNotice('درخواست دانلود ارسال شد. پوشهٔ دانلودها را بررسی کنید.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'دریافت خروجی ناموفق بود.');
+      setError(
+        cause instanceof Error && cause.name === 'Error'
+          ? cause.message
+          : 'دانلود انجام نشد. اتصال را بررسی و دوباره تلاش کنید.',
+      );
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -96,13 +109,48 @@ export default function AdminOrdersPage(): JSX.Element {
           <h1 className="text-2xl font-bold text-gray-900">درخواست‌های سفارش</h1>
           <p className="mt-1 text-sm text-gray-600">ثبت درخواست فروش قطعی یا پرداخت نیست.</p>
         </div>
-        <button
-          onClick={() => void exportCsv()}
-          className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
-        >
-          دریافت CSV
-        </button>
       </div>
+      <section
+        aria-label="خروجی سفارش‌ها"
+        className="mb-5 rounded-2xl border border-teal-100 bg-white p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-bold text-gray-900">خروجی همهٔ سفارش‌ها</h2>
+            <p className="mt-1 text-sm leading-6 text-gray-600">
+              برای چاپ PDF بگیرید. برای فیلتر و محاسبه، اکسل را انتخاب کنید.
+            </p>
+          </div>
+          <div className="dl-export-buttons flex flex-wrap gap-2" aria-busy={!!exporting}>
+            {(['pdf', 'xlsx', 'csv'] as const).map((format) => (
+              <button
+                key={format}
+                type="button"
+                disabled={!!exporting || loading || !!busyId}
+                onClick={() => void exportOrders(format)}
+                className={
+                  'min-h-11 rounded-xl border px-3 py-2 text-sm font-bold disabled:opacity-50 ' +
+                  (format === 'pdf'
+                    ? 'border-teal-800 bg-teal-800 text-white hover:bg-teal-900'
+                    : format === 'xlsx'
+                      ? 'border-teal-700 text-teal-900 hover:bg-teal-50'
+                      : 'border-gray-200 text-gray-600 hover:bg-gray-50')
+                }
+              >
+                {exporting === format
+                  ? 'در حال ساخت…'
+                  : { pdf: 'دریافت PDF', xlsx: 'دریافت اکسل', csv: 'دریافت CSV' }[format]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-6 text-gray-600">
+          فایل شامل شمارهٔ تماس خریداران است. آن را فقط در اختیار افراد مجاز بگذارید.
+        </p>
+        <p role="status" className="text-sm leading-6 text-teal-800">
+          {exportNotice}
+        </p>
+      </section>
       {error ? (
         <p className="mb-4 rounded bg-red-50 p-3 text-sm text-red-700" role="alert">
           {error}
@@ -115,13 +163,13 @@ export default function AdminOrdersPage(): JSX.Element {
           درخواستی ثبت نشده است.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded border border-gray-200 bg-white">
+        <div className="dl-order-list overflow-x-auto rounded border border-gray-200 bg-white">
           <table className="w-full min-w-[680px] text-right text-sm">
             <thead className="bg-gray-50 text-gray-700">
               <tr>
                 <th className="px-4 py-3">کالا</th>
                 <th className="px-4 py-3">تعداد</th>
-                <th className="px-4 py-3">قیمت ثبت‌شده</th>
+                <th className="px-4 py-3">قیمت واحد و جمع</th>
                 <th className="px-4 py-3">تماس</th>
                 <th className="px-4 py-3">وضعیت</th>
                 <th className="px-4 py-3">عملیات</th>
@@ -139,29 +187,44 @@ export default function AdminOrdersPage(): JSX.Element {
                       {new Date(order.createdAt).toLocaleString('fa-IR', {
                         dateStyle: 'short',
                         timeStyle: 'short',
+                        timeZone: 'Asia/Tehran',
                       })}
                     </time>
                   </td>
-                  <td className="px-4 py-3">{order.quantity}</td>
-                  <td className="px-4 py-3">{formatPrice(order.priceAmount)} ریال</td>
-                  <td className="px-4 py-3" dir="ltr">
-                    {order.contactPhone}
+                  <td data-label="تعداد" className="px-4 py-3">
+                    {order.quantity.toLocaleString('fa-IR')}
                   </td>
-                  <td className="px-4 py-3">{labels[order.status]}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="قیمت واحد و جمع" className="px-4 py-3">
+                    <span className="text-gray-600">{formatPrice(order.priceAmount)} ریال</span>
+                    <strong className="block text-teal-900">
+                      جمع {formatPrice(BigInt(order.priceAmount) * BigInt(order.quantity))} ریال
+                    </strong>
+                  </td>
+                  <td data-label="تماس خریدار" className="px-4 py-3" dir="ltr">
+                    <a
+                      href={'tel:' + order.contactPhone}
+                      className="inline-flex min-h-11 items-center font-bold text-teal-800 underline underline-offset-4"
+                    >
+                      {order.contactPhone}
+                    </a>
+                  </td>
+                  <td data-label="وضعیت" className="px-4 py-3">
+                    <span className="font-bold">{labels[order.status]}</span>
+                  </td>
+                  <td className="px-4 py-3" data-active={order.status === 'pending'}>
                     {order.status === 'pending' ? (
                       <span className="flex gap-2">
                         <button
                           disabled={busyId !== null}
                           onClick={() => void changeStatus(order, 'confirmed')}
-                          className="rounded bg-green-600 px-2 py-1 text-xs text-white disabled:opacity-50"
+                          className="min-h-11 flex-1 rounded-lg bg-teal-800 px-3 py-1 text-sm font-bold text-white disabled:opacity-50"
                         >
                           تأیید
                         </button>
                         <button
                           disabled={busyId !== null}
                           onClick={() => void changeStatus(order, 'rejected')}
-                          className="rounded bg-red-600 px-2 py-1 text-xs text-white disabled:opacity-50"
+                          className="min-h-11 flex-1 rounded-lg border border-red-300 bg-white px-3 py-1 text-sm font-bold text-red-800 disabled:opacity-50"
                         >
                           رد
                         </button>

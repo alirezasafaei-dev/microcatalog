@@ -2,6 +2,7 @@
 
 import { FormEvent, useRef, useState } from 'react';
 import Link from 'next/link';
+import CopyButton from './CopyButton';
 import { OrderApiError, submitPublicOrder, type PublicOrderRequest } from '@/lib/orders';
 import type { Product } from '@/lib/types';
 
@@ -154,6 +155,7 @@ export function OrderRequestForm({ product }: { product: Product }): JSX.Element
         <p className="mt-2 break-all select-all font-mono" dir="ltr">
           {receipt.trackingCode}
         </p>
+        <CopyButton value={receipt.trackingCode} label="کپی کد پیگیری" />
         <Link
           className="mt-3 inline-block text-blue-700 underline"
           href={`/track#${receipt.trackingCode}`}
@@ -171,7 +173,11 @@ export function OrderRequestForm({ product }: { product: Product }): JSX.Element
     >
       <h2 className="font-bold text-gray-900">درخواست سفارش</h2>
       <p className="text-xs text-gray-600">
-        ثبت درخواست خرید قطعی یا پرداخت نیست. فروشنده آن را بررسی می‌کند.
+        فروشنده شمارهٔ شما را برای هماهنگی می‌بیند. پرداخت آنلاین فعال نیست. درخواست پس از بررسی
+        فروشنده تأیید یا رد می‌شود.{' '}
+        <Link className="dl-under" href="/privacy" target="_blank" rel="noopener noreferrer">
+          حریم خصوصی
+        </Link>
       </p>
       <label className="block text-sm text-gray-700" htmlFor="order-phone">
         شماره تماس

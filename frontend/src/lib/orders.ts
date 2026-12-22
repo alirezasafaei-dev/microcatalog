@@ -90,19 +90,48 @@ export function updateAdminOrderStatus(
   });
 }
 
-export async function downloadAdminOrdersCsv(): Promise<void> {
+export type OrderExport = 'pdf' | 'xlsx' | 'csv';
+
+const reportTypes = {
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  csv: 'text/csv',
+};
+
+export async function downloadAdminOrders(format: OrderExport): Promise<void> {
   const token = getToken();
-  const response = await fetch(`${API_BASE_URL}/admin/orders/export.csv`, {
+  const response = await fetch(`${API_BASE_URL}/admin/orders/export.${format}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: 'include',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(60000),
   });
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/csv'))
-    throw new Error('دریافت خروجی سفارش‌ها ناموفق بود.');
+  const type = response.headers.get('content-type')?.split(';')[0].trim();
+  if (response.status === 413)
+    throw new Error(
+      format === 'pdf'
+        ? 'تعداد سفارش‌ها برای PDF زیاد است. خروجی اکسل را دریافت کنید.'
+        : 'تعداد سفارش‌ها برای اکسل زیاد است. خروجی CSV را دریافت کنید.',
+    );
+  if (response.status === 429) throw new Error('یک دقیقه صبر کنید و دوباره خروجی بگیرید.');
+  if (response.status === 401) throw new Error('برای گرفتن خروجی دوباره وارد پنل شوید.');
+  if (!response.ok || type !== reportTypes[format])
+    throw new Error('ساخت فایل سفارش‌ها ناموفق بود. دوباره تلاش کنید.');
   const blob = await response.blob();
+  if (!blob.size) throw new Error('فایل خالی دریافت شد. دوباره تلاش کنید.');
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'orders.csv';
-  link.click();
-  URL.revokeObjectURL(url);
+  link.download =
+    format === 'csv'
+      ? 'orders.csv'
+      : `dokanlink-orders-${new Date().toISOString().slice(0, 10)}.${format}`;
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Mobile browsers may start consuming the object URL after the click returns.
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
 }

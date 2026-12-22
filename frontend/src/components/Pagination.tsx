@@ -48,7 +48,11 @@ export default function Pagination({ currentPage, totalPages, onPageChange }: Pa
   };
 
   return (
-    <div className="flex items-center justify-center gap-2">
+    <div
+      className="flex flex-wrap items-center justify-center gap-2"
+      role="navigation"
+      aria-label="صفحه‌بندی"
+    >
       {/* Previous button */}
       <button
         onClick={() => onPageChange(currentPage - 1)}
@@ -59,11 +63,12 @@ export default function Pagination({ currentPage, totalPages, onPageChange }: Pa
       </button>
 
       {/* Page numbers */}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap justify-center items-center gap-1 max-w-full">
         {getPageNumbers().map((page, index) =>
           typeof page === 'number' ? (
             <button
               key={index}
+              aria-current={page === currentPage ? 'page' : undefined}
               onClick={() => onPageChange(page)}
               className={`px-3 py-2 text-sm border rounded-md ${
                 page === currentPage

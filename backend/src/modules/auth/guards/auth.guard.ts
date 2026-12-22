@@ -5,6 +5,8 @@ import {
   UnauthorizedException,
   ForbiddenException,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { browserCredential, browserSessions } from '../browser-session';
 import { Reflector } from '@nestjs/core';
 import { AuthService } from '../auth.service';
 import { ErrorCode } from '../../../shared/enums/error-codes.enum';
@@ -17,8 +19,10 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest();
-    const token = this.extractTokenFromHeader(request);
+    const request = context.switchToHttp().getRequest<Request>();
+    const token = browserSessions()
+      ? browserCredential(request)
+      : this.extractTokenFromHeader(request);
 
     if (!token) {
       throw new UnauthorizedException({
@@ -66,7 +70,7 @@ export class AuthGuard implements CanActivate {
       });
     }
 
-    const req = request as {
+    const req = request as unknown as {
       user: {
         id: string;
         phone: string;

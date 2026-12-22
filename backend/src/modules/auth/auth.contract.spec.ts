@@ -328,6 +328,64 @@ describe('Auth API Contract', () => {
     });
   });
 
+  it('uses a host-only HttpOnly session without exposing it in JSON or accepting cross-site writes', async () => {
+    const site = 'https://store.example.test';
+    const old = { cookie: process.env.DOKANLINK_COOKIE_SESSION, origin: process.env.FRONTEND_URL };
+    const { phone, otp } = await seedMerchantWithAuth(db, {
+      phone: '+989000000094',
+      slug: 'browser-session',
+    });
+    try {
+      process.env.DOKANLINK_COOKIE_SESSION = 'true';
+      process.env.FRONTEND_URL = site;
+      const api = () => request(app.getHttpServer());
+      const send = () => api().post('/api/v1/auth/otp/verify').send({ phone, otp });
+      await send().set('Origin', 'https://other.example.test').expect(403);
+      await send().expect(403);
+      await api().post('/api/v1/auth/otp/request').send({ phone }).expect(403);
+      const verified = await send().set('Origin', site).expect(201);
+      expect(verified.body.data.token).toBeUndefined();
+      expect(verified.headers['cache-control']).toContain('no-store');
+      const set = String(verified.headers['set-cookie'][0]);
+      const cookie = set.split(';')[0];
+      expect(/^__Host-dl_session=[a-f0-9]{128}$/.test(cookie)).toBe(true);
+      for (const attr of ['Path=/', 'Secure', 'HttpOnly', 'SameSite=Strict', 'Expires=']) {
+        expect(set.includes(attr)).toBe(true);
+      }
+      expect(set.includes('Domain=')).toBe(false);
+      const session = '/api/v1/auth/session';
+      await api()
+        .get(session)
+        .set('Authorization', 'Bearer ' + cookie.split('=')[1])
+        .expect(401);
+      await api()
+        .get(session)
+        .set('Cookie', cookie + '; ' + cookie)
+        .expect(401);
+      const active = await api().get(session).set('Cookie', cookie).expect(200);
+      expect(active.body.data.token).toBeUndefined();
+      expect(active.body.data.merchant.slug).toBe('browser-session');
+      await api()
+        .delete(session)
+        .set('Cookie', cookie)
+        .set('Origin', site + '.other.test')
+        .expect(403);
+      await api().delete(session).set('Cookie', cookie).expect(403);
+      const revoked = await api()
+        .delete(session)
+        .set('Cookie', cookie)
+        .set('Origin', site)
+        .expect(200);
+      expect(String(revoked.headers['set-cookie'][0]).startsWith('__Host-dl_session=;')).toBe(true);
+      await api().get(session).set('Cookie', cookie).expect(401);
+    } finally {
+      if (old.cookie === undefined) delete process.env.DOKANLINK_COOKIE_SESSION;
+      else process.env.DOKANLINK_COOKIE_SESSION = old.cookie;
+      if (old.origin === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = old.origin;
+    }
+  });
+
   describe('DELETE /api/v1/auth/session', () => {
     it('should reject without auth token', () => {
       return request(app.getHttpServer()).delete('/api/v1/auth/session').expect(401);

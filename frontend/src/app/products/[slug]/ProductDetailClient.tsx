@@ -5,19 +5,23 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { getProductBySlug, getProductByStoreAndSlug } from '@/lib/products';
 import Breadcrumbs from '@/components/Breadcrumbs';
+import CopyButton from '@/components/CopyButton';
+import { siteUrl } from '@/lib/site';
 import OrderRequestForm from '@/components/OrderRequestForm';
 import type { Product } from '@/lib/types';
 
-export default function ProductDetailClient() {
+export default function ProductDetailClient({ initial }: { initial?: Product }) {
   const params = useParams();
   const scoped = typeof params.productSlug === 'string';
   const slug = String(scoped ? params.productSlug : (params.slug ?? ''));
   const merchantSlug = scoped ? String(params.slug) : '';
-  const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [product, setProduct] = useState<Product | null>(initial ?? null);
+  const [imageIndex, selectImage] = useState(0);
+  const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initial) return;
     let current = true;
     async function loadProduct() {
       setError(null);
@@ -40,7 +44,7 @@ export default function ProductDetailClient() {
     return () => {
       current = false;
     };
-  }, [merchantSlug, slug]);
+  }, [merchantSlug, slug, initial]);
 
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat('fa-IR').format(amount);
@@ -87,10 +91,10 @@ export default function ProductDetailClient() {
     );
   }
 
-  const firstImage = product.media?.[0];
+  const firstImage = product.media?.[imageIndex] ?? product.media?.[0];
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="py-4">
       {/* JSON-LD */}
       <script
         type="application/ld+json"
@@ -121,19 +125,27 @@ export default function ProductDetailClient() {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Breadcrumbs />
+        {product.merchantSlug ? (
+          <Link className="dl-textlink mb-4" href={'/stores/' + product.merchantSlug}>
+            بازگشت به ویترین فروشنده
+          </Link>
+        ) : (
+          <Breadcrumbs />
+        )}
 
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 p-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 p-4 sm:p-6 break-words">
             {/* Image */}
-            <div>
+            <div className="min-w-0">
               {firstImage ? (
                 <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden">
                   <img
                     src={firstImage.url}
                     alt={firstImage.alt || product.title}
                     className="w-full h-full object-cover"
-                    loading="lazy"
+                    width="960"
+                    height="960"
+                    fetchPriority="high"
                   />
                 </div>
               ) : (
@@ -158,9 +170,12 @@ export default function ProductDetailClient() {
               {(product.media?.length || 0) > 1 && (
                 <div className="flex gap-2 mt-3 overflow-x-auto">
                   {product.media?.map((img, i) => (
-                    <div
+                    <button
+                      type="button"
+                      onClick={() => selectImage(i)}
+                      aria-pressed={i === imageIndex}
                       key={img.id}
-                      className="w-16 h-16 rounded-md overflow-hidden border border-gray-200 shrink-0"
+                      className="w-16 h-16 rounded-md overflow-hidden border border-gray-200 aria-pressed:border-teal-800 shrink-0"
                     >
                       <img
                         src={img.url}
@@ -168,7 +183,7 @@ export default function ProductDetailClient() {
                         className="w-full h-full object-cover"
                         loading="lazy"
                       />
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -203,33 +218,15 @@ export default function ProductDetailClient() {
               )}
 
               <div className="mt-8 pt-6 border-t border-gray-200 space-y-3">
-                {/* Share button */}
-                <button
-                  onClick={() => {
-                    if (navigator.share) {
-                      void navigator.share({ title: product.title, url: window.location.href });
-                    } else {
-                      void navigator.clipboard.writeText(window.location.href);
-                      alert('لینک کپی شد!');
-                    }
-                  }}
-                  className="inline-flex items-center justify-center w-full px-6 py-3 bg-gray-100 text-gray-700 font-medium rounded-md hover:bg-gray-200 transition-colors"
-                >
-                  <svg
-                    className="w-5 h-5 ms-2"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
-                    />
-                  </svg>
-                  اشتراک‌گذاری
-                </button>
+                <CopyButton
+                  label="کپی لینک محصول"
+                  value={
+                    siteUrl.origin +
+                    (product.merchantSlug ? '/stores/' + product.merchantSlug : '') +
+                    '/products/' +
+                    product.slug
+                  }
+                />
 
                 <OrderRequestForm key={product.id} product={product} />
               </div>

@@ -4,6 +4,8 @@ import {
   Post,
   Body,
   Req,
+  Res,
+  Header,
   Headers,
   Get,
   UseGuards,
@@ -11,10 +13,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import {
+  clearBrowserSession,
+  clientSession,
+  requireBrowserOrigin,
+  type ClientSession,
+} from './browser-session';
 import { AuthService } from './auth.service';
 import { OtpRequestDto } from './dto/otp-request.dto';
 import { OtpVerifyDto } from './dto/otp-verify.dto';
-import { SessionResponseDto } from './dto/session-response.dto';
 import { BaseResponseDto } from '../../shared/dto/base-response.dto';
 import { AuthGuard } from './guards/auth.guard';
 
@@ -24,6 +32,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('otp/request')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'Request an OTP for authentication' })
   @ApiResponse({
     status: 200,
@@ -36,12 +45,15 @@ export class AuthController {
   })
   async requestOtp(
     @Body() otpRequestDto: OtpRequestDto,
+    @Req() req: Request,
   ): Promise<BaseResponseDto<{ success: boolean; message: string }>> {
+    requireBrowserOrigin(req);
     const result = await this.authService.requestOtp(otpRequestDto.phone);
     return new BaseResponseDto(result);
   }
 
   @Post('otp/verify')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'Verify OTP and create session' })
   @ApiResponse({
     status: 200,
@@ -55,8 +67,10 @@ export class AuthController {
   async verifyOtp(
     @Body() otpVerifyDto: OtpVerifyDto,
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Headers('user-agent') userAgent?: string,
-  ): Promise<BaseResponseDto<SessionResponseDto>> {
+  ): Promise<BaseResponseDto<ClientSession>> {
+    requireBrowserOrigin(req);
     // Extract IP address from request
     const ipAddress = this.extractIpAddress(req);
 
@@ -67,10 +81,11 @@ export class AuthController {
       ipAddress || undefined,
     );
 
-    return new BaseResponseDto(sessionData);
+    return new BaseResponseDto(clientSession(sessionData, res));
   }
 
   @Get('session')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current session information' })
@@ -83,7 +98,7 @@ export class AuthController {
     status: 401,
     description: 'Unauthorized - invalid or expired session',
   })
-  async getSession(@Req() req: Request): Promise<BaseResponseDto<SessionResponseDto>> {
+  async getSession(@Req() req: Request): Promise<BaseResponseDto<ClientSession>> {
     const token = (req as unknown as { token: string }).token;
     const session = await this.authService.getSessionFromToken(token);
     if (!session) {
@@ -92,10 +107,11 @@ export class AuthController {
         message: 'Invalid or expired authentication token',
       });
     }
-    return new BaseResponseDto(session);
+    return new BaseResponseDto(clientSession(session));
   }
 
   @Delete('session')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Logout - revoke current session' })
@@ -110,10 +126,12 @@ export class AuthController {
   })
   async logout(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<BaseResponseDto<{ success: boolean; message: string }>> {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const token = (req as unknown as { token: string }).token;
     await this.authService.revokeSession(token);
+    clearBrowserSession(res);
 
     return new BaseResponseDto({
       success: true,

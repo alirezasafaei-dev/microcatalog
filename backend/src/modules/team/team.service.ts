@@ -67,9 +67,7 @@ export class TeamService {
     const rows = await db
       .select()
       .from(merchantInvites)
-      .where(
-        and(eq(merchantInvites.merchantId, merchantId), eq(merchantInvites.status, 'pending')),
-      )
+      .where(and(eq(merchantInvites.merchantId, merchantId), eq(merchantInvites.status, 'pending')))
       .orderBy(desc(merchantInvites.createdAt));
 
     return rows.map((r) => ({
@@ -87,6 +85,7 @@ export class TeamService {
     phone: string,
     role: 'editor' | 'viewer',
   ) {
+    this.requireTeamFeatures();
     await this.billingService.assertCanAddTeamMember(merchantId);
 
     const db = this.databaseService.getDb();
@@ -150,9 +149,15 @@ export class TeamService {
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL', 'http://localhost:3001');
     try {
-      await this.smsService.sendTeamInvite(phone,merchantRows[0]?.displayName ?? 'فروشگاه',`${frontendUrl}/admin/login`);
+      await this.smsService.sendTeamInvite(
+        phone,
+        merchantRows[0]?.displayName ?? 'فروشگاه',
+        `${frontendUrl}/admin/login`,
+      );
     } catch (error) {
-      await db.delete(merchantInvites).where(and(eq(merchantInvites.id,invite.id),eq(merchantInvites.status,'pending')));
+      await db
+        .delete(merchantInvites)
+        .where(and(eq(merchantInvites.id, invite.id), eq(merchantInvites.status, 'pending')));
       throw error;
     }
 
@@ -262,7 +267,14 @@ export class TeamService {
     return { id: memberId, removed: true };
   }
 
+  private requireTeamFeatures() {
+    if (this.configService.get<string>('OWNER_ONLY_LAUNCH') === 'true') {
+      throw new ForbiddenException('این امکان در دورهٔ دسترسی دعوتی فعال نیست.');
+    }
+  }
+
   async acceptPendingInvites(userId: string, phone: string): Promise<number> {
+    if (this.configService.get<string>('OWNER_ONLY_LAUNCH') === 'true') return 0;
     const db = this.databaseService.getDb();
     const now = new Date();
 
@@ -365,6 +377,7 @@ export class TeamService {
   }
 
   async createDomain(merchantId: string, hostname: string) {
+    this.requireTeamFeatures();
     await this.billingService.assertCanUseCustomDomain(merchantId);
 
     const normalized = hostname.toLowerCase().trim();
@@ -408,6 +421,7 @@ export class TeamService {
   }
 
   async verifyDomain(merchantId: string, domainId: string) {
+    this.requireTeamFeatures();
     const db = this.databaseService.getDb();
     const rows = await db
       .select()

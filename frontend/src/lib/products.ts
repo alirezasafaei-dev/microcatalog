@@ -24,7 +24,9 @@ export async function getProducts(params?: ProductListParams): Promise<ProductLi
   const queryString = queryParams.toString();
   const endpoint = `/public/products${queryString ? `?${queryString}` : ''}`;
 
-  const result = await fetchApi<{ items: Product[]; meta: ApiMeta }>(endpoint);
+  const result = await fetchApi<{ items: Product[]; meta: ApiMeta }>(endpoint, {
+    cache: 'no-store',
+  });
 
   return {
     products: result.items,
@@ -33,12 +35,15 @@ export async function getProducts(params?: ProductListParams): Promise<ProductLi
 }
 
 export async function getProductBySlug(slug: string): Promise<Product> {
-  return fetchApi<Product>(`/public/products/${encodeURIComponent(slug)}`);
+  return fetchApi<Product>(`/public/products/${encodeURIComponent(slug)}`, { cache: 'no-store' });
 }
 
 export async function getProductByStoreAndSlug(
   merchantSlug: string,
   slug: string,
 ): Promise<Product> {
-  return fetchApi<Product>(`/public/stores/${encodeURIComponent(merchantSlug)}/products/${encodeURIComponent(slug)}`);
+  return fetchApi<Product>(
+    `/public/stores/${encodeURIComponent(merchantSlug)}/products/${encodeURIComponent(slug)}`,
+    { cache: 'no-store' },
+  );
 }

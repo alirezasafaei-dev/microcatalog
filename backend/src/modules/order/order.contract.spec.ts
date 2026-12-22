@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { strFromU8, unzipSync } from 'fflate';
+import * as pdfReport from './order-pdf';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
@@ -368,6 +370,50 @@ describe('Order request API contract', () => {
     expect(otherCsv.text).not.toContain('عنوان');
   });
 
+  it('scopes both downloadable reports to the signed-in shop and omits the guest receipt', async () => {
+    const made = await api().post(submit()).send(payload()).expect(201);
+    const pdf = jest.spyOn(pdfReport, 'ordersPdf');
+    try {
+      for (const ext of ['pdf', 'xlsx']) {
+        const path = admin + '/export.' + ext;
+        await api().get(path).expect(401);
+        for (const token of [tokenA, tokenB]) {
+          const result = await api()
+            .get(path)
+            .set('Authorization', bearer(token))
+            .buffer(true)
+            .parse((res, done) => {
+              const chunks: Buffer[] = [];
+              res.on('data', (data: Buffer) => chunks.push(data));
+              res.on('end', () => done(null, Buffer.concat(chunks)));
+              res.on('error', done);
+            })
+            .expect(200);
+          expect(result.headers['cache-control']).toContain('private, no-store');
+          expect(result.headers['content-disposition']).toContain(
+            'attachment; filename="dokanlink-orders.' + ext + '"',
+          );
+          const file = result.body as Buffer;
+          if (ext === 'pdf') {
+            expect(result.headers['content-type']).toMatch(/^application\/pdf/);
+            expect(file.subarray(0, 5).toString()).toBe('%PDF-');
+            const input = pdf.mock.calls[pdf.mock.calls.length - 1][0];
+            expect(input).toHaveLength(token === tokenA ? 1 : 0);
+            expect(JSON.stringify(input)).not.toContain(made.body.data.trackingCode);
+          } else {
+            expect(result.headers['content-type']).toContain('spreadsheetml.sheet');
+            const sheet = strFromU8(unzipSync(file)['xl/worksheets/sheet1.xml']);
+            expect(sheet.includes(buyer.replace('+98', '0'))).toBe(token === tokenA);
+            expect(sheet.includes('کالای آزمایشی')).toBe(token === tokenA);
+            expect(sheet).not.toContain(made.body.data.trackingCode);
+          }
+        }
+      }
+    } finally {
+      pdf.mockRestore();
+    }
+  });
+
   it('allows only one terminal decision and blocks revoked and view-only access', async () => {
     const result = await api().post(submit()).send(payload()).expect(201);
     const panel = await api().get(admin).set('Authorization', bearer(tokenA)).expect(200);
@@ -393,6 +439,12 @@ describe('Order request API contract', () => {
       .get(admin + '/export.csv')
       .set('Authorization', bearer(tokenB))
       .expect(403);
+    for (const ext of ['pdf', 'xlsx']) {
+      await api()
+        .get(admin + '/export.' + ext)
+        .set('Authorization', bearer(tokenB))
+        .expect(403);
+    }
     await db.delete(merchantMembers).where(eq(merchantMembers.merchantId, storeB));
     await api().get(admin).set('Authorization', bearer(tokenB)).expect(401);
   });

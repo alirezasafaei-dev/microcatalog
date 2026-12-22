@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { priceInput, productSlug } from '@/lib/catalog-input';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createProduct, updateProduct, getAdminProduct } from '@/lib/admin-products';
@@ -67,23 +68,18 @@ export default function AdminProductFormPage() {
     void init();
   }, [isEdit, loadProduct]);
 
-  const generateSlug = (title: string) => {
-    return title
-      .toLowerCase()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .trim();
-  };
+  const [customSlug, setCustomSlug] = useState(false);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    if (name === 'slug') setCustomSlug(true);
+    const value = name === 'priceAmount' ? priceInput(e.target.value) : e.target.value;
     setForm((prev) => {
       const updated = { ...prev, [name]: value };
-      if (name === 'title' && !isEdit) {
-        updated.slug = generateSlug(value);
+      if (!customSlug && name === 'title' && !isEdit) {
+        updated.slug = productSlug(value);
       }
       return updated;
     });
@@ -98,12 +94,11 @@ export default function AdminProductFormPage() {
     if (!form.title.trim()) newErrors.title = 'عنوان الزامی است';
     else if (form.title.length < 2) newErrors.title = 'عنوان باید حداقل ۲ کاراکتر باشد';
 
-    if (!form.slug.trim()) newErrors.slug = 'اسلاگ الزامی است';
+    if (!form.slug.trim()) newErrors.slug = 'شناسهٔ لینک الزامی است';
     else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug))
-      newErrors.slug = 'اسلاگ فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد';
+      newErrors.slug = 'شناسهٔ لینک فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد';
 
-    if (!/^[1-9]\d{0,14}$/.test(form.priceAmount))
-      newErrors.priceAmount = 'قیمت معتبر وارد کنید';
+    if (!/^[1-9]\d{0,14}$/.test(form.priceAmount)) newErrors.priceAmount = 'قیمت معتبر وارد کنید';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -164,22 +159,37 @@ export default function AdminProductFormPage() {
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
         {/* Title */}
         <div>
-          <label htmlFor="product-title" className="block text-sm font-medium text-gray-700 mb-1">عنوان *</label>
-          <input id="product-title" type="text"
+          <label htmlFor="product-title" className="block text-sm font-medium text-gray-700 mb-1">
+            عنوان *
+          </label>
+          <input
+            id="product-title"
+            type="text"
             name="title"
             value={form.title}
             onChange={handleChange}
             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
               errors.title ? 'border-red-500' : 'border-gray-300'
             }`}
-            placeholder="مثلاً: کتاب طراحی وب"
+            placeholder="پارچ فیروزه‌ای"
           />
           {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title}</p>}
         </div>
 
         <div>
-          <label htmlFor="product-availabilityStatus" className="block text-sm font-medium text-gray-700 mb-1">وضعیت موجودی</label>
-          <select id="product-availabilityStatus" name="availabilityStatus" value={form.availabilityStatus} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-md">
+          <label
+            htmlFor="product-availabilityStatus"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
+            وضعیت موجودی
+          </label>
+          <select
+            id="product-availabilityStatus"
+            name="availabilityStatus"
+            value={form.availabilityStatus}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md"
+          >
             <option value="in_stock">موجود</option>
             <option value="out_of_stock">ناموجود</option>
             <option value="preorder">پیش‌سفارش</option>
@@ -188,8 +198,12 @@ export default function AdminProductFormPage() {
 
         {/* Slug */}
         <div>
-          <label htmlFor="product-slug" className="block text-sm font-medium text-gray-700 mb-1">اسلاگ (URL) *</label>
-          <input id="product-slug" type="text"
+          <label htmlFor="product-slug" className="block text-sm font-medium text-gray-700 mb-1">
+            شناسهٔ لینک محصول *
+          </label>
+          <input
+            id="product-slug"
+            type="text"
             name="slug"
             value={form.slug}
             onChange={handleChange}
@@ -197,15 +211,27 @@ export default function AdminProductFormPage() {
             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
               errors.slug ? 'border-red-500' : 'border-gray-300'
             }`}
-            placeholder="web-design-book"
+            placeholder="blue-cup"
+            maxLength={180}
           />
+          <p className="text-xs text-gray-600 mt-1">
+            با حروف کوچک انگلیسی، اعداد و خط تیره بنویسید. تغییر این شناسه، لینک قبلی را از دسترس
+            خارج می‌کند.
+          </p>
           {errors.slug && <p className="text-red-500 text-xs mt-1">{errors.slug}</p>}
         </div>
 
         {/* Category */}
         <div>
-          <label htmlFor="product-categoryId" className="block text-sm font-medium text-gray-700 mb-1">دسته‌بندی</label>
-          <select id="product-categoryId" name="categoryId"
+          <label
+            htmlFor="product-categoryId"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
+            دسته‌بندی
+          </label>
+          <select
+            id="product-categoryId"
+            name="categoryId"
             value={form.categoryId}
             onChange={handleChange}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -222,12 +248,20 @@ export default function AdminProductFormPage() {
         {/* Price */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="product-priceAmount" className="block text-sm font-medium text-gray-700 mb-1">قیمت (ریال) *</label>
-            <input id="product-priceAmount" type="number"
+            <label
+              htmlFor="product-priceAmount"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              قیمت (ریال) *
+            </label>
+            <input
+              id="product-priceAmount"
+              type="text"
+              inputMode="numeric"
               name="priceAmount"
               value={form.priceAmount}
               onChange={handleChange}
-              min="1" max="999999999999999" step="1"
+              maxLength={15}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.priceAmount ? 'border-red-500' : 'border-gray-300'
               }`}
@@ -238,8 +272,15 @@ export default function AdminProductFormPage() {
             )}
           </div>
           <div>
-            <label htmlFor="product-priceCurrency" className="block text-sm font-medium text-gray-700 mb-1">واحد پول</label>
-            <input id="product-priceCurrency" type="text"
+            <label
+              htmlFor="product-priceCurrency"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              واحد پول
+            </label>
+            <input
+              id="product-priceCurrency"
+              type="text"
               name="priceCurrency"
               value={form.priceCurrency}
               onChange={handleChange}
@@ -251,8 +292,12 @@ export default function AdminProductFormPage() {
 
         {/* Summary */}
         <div>
-          <label htmlFor="product-summary" className="block text-sm font-medium text-gray-700 mb-1">خلاصه</label>
-          <textarea id="product-summary" name="summary"
+          <label htmlFor="product-summary" className="block text-sm font-medium text-gray-700 mb-1">
+            خلاصه
+          </label>
+          <textarea
+            id="product-summary"
+            name="summary"
             value={form.summary}
             onChange={handleChange}
             rows={2}
@@ -263,8 +308,15 @@ export default function AdminProductFormPage() {
 
         {/* Description */}
         <div>
-          <label htmlFor="product-description" className="block text-sm font-medium text-gray-700 mb-1">توضیحات کامل</label>
-          <textarea id="product-description" name="description"
+          <label
+            htmlFor="product-description"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
+            توضیحات کامل
+          </label>
+          <textarea
+            id="product-description"
+            name="description"
             value={form.description}
             onChange={handleChange}
             rows={5}
