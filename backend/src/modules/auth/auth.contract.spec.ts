@@ -4,7 +4,7 @@ import request from 'supertest';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '../../shared/database/schema';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { contractDatabase } from '../../shared/test-utils/contract-database';
 import { createTestApp } from '../../shared/test-utils';
 import { seedMerchantWithAuth } from '../../shared/test-utils/auth-seed';
@@ -203,6 +203,47 @@ describe('Auth API Contract', () => {
         .expect(400);
     });
 
+    it('rejects a correctly issued code after its five-minute validity window', async () => {
+      const { phone } = await seedMerchantWithAuth(db, {
+        phone: '+989000000088',
+        slug: 'otp-expiry-window',
+      });
+      const match = eq(schema.otpChallenges.phone, phone);
+      await db.delete(schema.otpChallenges).where(match);
+      let delivered = '';
+      const send = jest
+        .spyOn(SmsService.prototype, 'sendOtp')
+        .mockImplementationOnce(async (_phone, code) => {
+          delivered = code;
+        });
+      try {
+        const before = Date.now();
+        await request(app.getHttpServer())
+          .post('/api/v1/auth/otp/request')
+          .send({ phone })
+          .expect(201);
+        const [record] = await db
+          .select({ expiresAt: schema.otpChallenges.expiresAt })
+          .from(schema.otpChallenges)
+          .where(match);
+        expect(record.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 300000);
+        expect(record.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 300000);
+        await db
+          .update(schema.otpChallenges)
+          .set({ expiresAt: new Date(Date.now() - 1000) })
+          .where(match);
+        await request(app.getHttpServer())
+          .post('/api/v1/auth/otp/verify')
+          .send({ phone, otp: delivered })
+          .expect(401)
+          .expect((response) => {
+            expect(response.body.error.code).toBe('OTP_EXPIRED');
+          });
+      } finally {
+        send.mockRestore();
+      }
+    });
+
     it('rejects a valid issued OTP when the member is no longer eligible', async () => {
       const merchant = await seedMerchantWithAuth(db, {
         phone: '+989120000004',
@@ -227,13 +268,11 @@ describe('Auth API Contract', () => {
     it('cannot create an account from a valid pre-existing challenge alone', async () => {
       const phone = '+989000000012';
       const otp = String(randomInt(100000, 1000000));
-      await db
-        .insert(schema.otpChallenges)
-        .values({
-          phone,
-          otpHash: await PasswordUtil.hash(otp),
-          expiresAt: new Date(Date.now() + 60000),
-        });
+      await db.insert(schema.otpChallenges).values({
+        phone,
+        otpHash: await PasswordUtil.hash(otp),
+        expiresAt: new Date(Date.now() + 60000),
+      });
       await request(app.getHttpServer())
         .post('/api/v1/auth/otp/verify')
         .send({ phone, otp })

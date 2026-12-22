@@ -1,5 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RelaySmsProvider } from './relay-sms.provider';
 
 export interface SmsProvider {
   sendOtp(phone: string, otp: string): Promise<void>;
@@ -44,7 +45,9 @@ export class SmsService {
       return new TestSmsProvider();
     }
 
-    void name;
+    if (name === 'kavenegar-relay' && this.configService.get('MC_ISOLATED') === 'true') {
+      return new RelaySmsProvider('/pilot-sms/otp.sock');
+    }
     return new UnavailableSmsProvider();
   }
 }

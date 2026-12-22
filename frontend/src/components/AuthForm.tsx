@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { verifyOtp } from '@/lib/auth';
+import { type FormEvent, useState } from 'react';
+import { requestOtp, verifyOtp } from '@/lib/auth';
 
 type Step = 'phone' | 'otp';
 
@@ -19,7 +19,23 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
+  const handleRequestOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (loading || !phone.trim()) return;
+    setLoading(true);
+    setError('');
+    try {
+      const response = await requestOtp(phone);
+      if (!response.success) throw new Error();
+      setStep('otp');
+    } catch {
+      setError('ارسال کد انجام نشد. شماره و دسترسی دعوت را بررسی کنید و کمی بعد دوباره تلاش کنید.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
@@ -41,14 +57,7 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
       {error && <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">{error}</div>}
 
       {step === 'phone' ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setStep('otp');
-            setError('');
-          }}
-          className="space-y-4"
-        >
+        <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4">
           <div>
             <label htmlFor="member-phone" className="block text-sm font-medium text-gray-700 mb-1">
               شماره موبایل
@@ -72,6 +81,17 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
             type="submit"
             disabled={loading || !phone.trim()}
             className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+          >
+            {loading ? 'در حال ارسال…' : 'ارسال کد ورود'}
+          </button>
+          <button
+            type="button"
+            disabled={loading || !phone.trim()}
+            onClick={() => {
+              setError('');
+              setStep('otp');
+            }}
+            className="w-full py-2 text-sm text-gray-600 hover:text-gray-900"
           >
             کد ورود دارم
           </button>
