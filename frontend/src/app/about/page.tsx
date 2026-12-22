@@ -2,17 +2,17 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'درباره ما',
-  description: 'میکروکتالوگ — پلتفرم کاتالوگ آنلاین محصولات برای فروشندگان و خریداران',
+  description: 'دکان‌لینک — پلتفرم کاتالوگ آنلاین محصولات برای فروشندگان و خریداران',
 };
 
 export default function AboutPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <h1 className="text-3xl font-bold text-gray-900 mb-6">درباره میکروکتالوگ</h1>
+      <h1 className="text-3xl font-bold text-gray-900 mb-6">درباره دکان‌لینک</h1>
 
       <div className="prose prose-gray max-w-none space-y-6">
         <p className="text-lg text-gray-700">
-          میکروکتالوگ یک پلتفرم کاتالوگ آنلاین محصولات است که به فروشندگان امکان می‌دهد محصولات خود
+          دکان‌لینک یک پلتفرم کاتالوگ آنلاین محصولات است که به فروشندگان امکان می‌دهد محصولات خود
           را به صورت حرفه‌ای به نمایش بگذارند و خریداران بتوانند به راحتی محصولات مورد نظر خود را
           جستجو و مقایسه کنند.
         </p>
@@ -29,7 +29,7 @@ export default function AboutPage() {
 
         <h2 className="text-xl font-semibold text-gray-900">تکنولوژی‌ها</h2>
         <p className="text-gray-700">
-          میکروکتالوگ با استفاده از جدیدترین تکنولوژی‌ها ساخته شده است:
+          دکان‌لینک با استفاده از جدیدترین تکنولوژی‌ها ساخته شده است:
         </p>
         <ul className="list-disc list-inside text-gray-700 space-y-2">
           <li>بک‌اند: NestJS با PostgreSQL</li>

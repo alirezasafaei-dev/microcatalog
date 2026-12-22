@@ -26,7 +26,7 @@ export default function SignupPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <AuthForm
         title="ورود اعضای دعوت‌شده"
-        subtitle="ثبت‌نام عمومی در پایلوت فعال نیست. اگر دعوت شده‌اید با همان شماره وارد شوید."
+        subtitle="ورود فروشندگان به دعوت نیاز دارد. اگر دعوت شده‌اید با همان شماره وارد شوید."
         onSuccess={() => { void handleSuccess(); }}
         footer={
           <>

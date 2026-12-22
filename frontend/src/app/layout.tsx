@@ -5,32 +5,31 @@ import './globals.css';
 import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://dokanlink.ir'),
   title: {
-    default: 'میکروکتالوگ | کاتالوگ آنلاین محصولات',
-    template: '%s | میکروکتالوگ',
+    default: 'دکان‌لینک | کاتالوگ آنلاین محصولات',
+    template: '%s | دکان‌لینک',
   },
-  description: 'کاتالوگ آنلاین محصولات دیجیتال — مشاهده، مقایسه و خرید آسان محصولات',
+  description: 'ویترین فروشگاه‌ها، ثبت درخواست سفارش و پیگیری وضعیت آن',
   keywords: ['کاتالوگ', 'محصولات', 'خرید آنلاین', 'فروشگاه', 'محصولات دیجیتال'],
-  authors: [{ name: 'MicroCatalog' }],
+  authors: [{ name: 'DokanLink' }],
   openGraph: {
     type: 'website',
     locale: 'fa_IR',
-    siteName: 'میکروکتالوگ',
-    title: 'میکروکتالوگ | کاتالوگ آنلاین محصولات',
-    description: 'کاتالوگ آنلاین محصولات دیجیتال — مشاهده، مقایسه و خرید آسان محصولات',
+    siteName: 'دکان‌لینک',
+    title: 'دکان‌لینک | کاتالوگ آنلاین محصولات',
+    description: 'ویترین فروشگاه‌ها، ثبت درخواست سفارش و پیگیری وضعیت آن',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'میکروکتالوگ | کاتالوگ آنلاین محصولات',
-    description: 'کاتالوگ آنلاین محصولات دیجیتال — مشاهده، مقایسه و خرید آسان محصولات',
+    title: 'دکان‌لینک | کاتالوگ آنلاین محصولات',
+    description: 'ویترین فروشگاه‌ها، ثبت درخواست سفارش و پیگیری وضعیت آن',
   },
   robots: {
     index: true,
     follow: true,
   },
-  alternates: {
-    canonical: '/',
-  },
+
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

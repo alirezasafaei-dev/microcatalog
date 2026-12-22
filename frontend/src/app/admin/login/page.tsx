@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <AuthForm
         title="ورود به پنل مدیریت"
-        subtitle="ورود فقط برای اعضای دعوت‌شدهٔ پایلوت فعال است."
+        subtitle="ورود فقط برای اعضای دعوت‌شده فعال است."
         onSuccess={() => { void handleSuccess(); }}
       />
     </div>

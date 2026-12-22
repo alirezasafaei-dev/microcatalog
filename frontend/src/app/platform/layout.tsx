@@ -92,7 +92,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
       >
         <div className="p-4 border-b border-slate-700">
           <h2 className="text-lg font-bold">پنل پلتفرم</h2>
-          <p className="text-xs text-slate-400 mt-1">MicroCatalog SaaS</p>
+          <p className="text-xs text-slate-400 mt-1">DokanLink</p>
         </div>
 
         <nav className="flex-1 p-4 space-y-1">

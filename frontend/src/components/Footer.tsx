@@ -6,7 +6,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-8">
           <div>
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">میکروکتالوگ</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-3">دکان‌لینک</h3>
             <ul className="space-y-2 text-sm text-gray-600">
               <li>
                 <Link href="/" className="hover:text-blue-600">
@@ -33,11 +33,9 @@ export default function Footer() {
                   ورود اعضای دعوت‌شده
                 </Link>
               </li>
-              <li>
-                <Link href="/pricing" className="hover:text-blue-600">
-                  تعرفه‌ها
-                </Link>
-              </li>
+                {process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED !== 'false' && (
+                <li><Link href="/pricing" className="hover:text-blue-600">تعرفه‌ها</Link></li>
+              )}
               <li>
                 <Link href="/admin/login" className="hover:text-blue-600">
                   ورود فروشندگان
@@ -67,7 +65,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-gray-200 text-center text-sm text-gray-500">
-          <p>میکروکتالوگ — پلتفرم کاتالوگ آنلاین محصولات</p>
+          <p>دکان‌لینک — پلتفرم کاتالوگ آنلاین محصولات</p>
         </div>
       </div>
     </footer>

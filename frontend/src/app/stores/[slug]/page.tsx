@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const merchant = await getMerchantPublicProfile(slug);
     return {
       title: merchant.displayName,
-      description: merchant.bio || `فروشگاه ${merchant.displayName} در میکروکتالوگ`,
+      description: merchant.bio || `فروشگاه ${merchant.displayName} در دکان‌لینک`,
       openGraph: {
         title: merchant.displayName,
         description: merchant.bio || `فروشگاه ${merchant.displayName}`,
