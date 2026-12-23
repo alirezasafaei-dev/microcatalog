@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
-const BASE_DOMAIN = process.env.NEXT_PUBLIC_BASE_DOMAIN || 'microcatalog.ir';
+const API_BASE =
+  process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+const BASE_DOMAIN = process.env.NEXT_PUBLIC_BASE_DOMAIN || 'dokanlink.ir';
 
 const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'staging', 'admin', 'platform', 'cdn']);
 
@@ -64,25 +65,34 @@ export async function middleware(request: NextRequest) {
       }
       if (pathname.startsWith('/products/')) {
         const url = request.nextUrl.clone();
-        url.pathname = pathname;
-        const response = NextResponse.rewrite(url);
-        response.headers.set('x-merchant-slug', slug);
-        return response;
+        url.pathname = `/stores/${encodeURIComponent(slug)}${pathname}`;
+        return NextResponse.rewrite(url);
       }
     }
   }
 
   const response = NextResponse.next();
 
+  if (
+    process.env.NEXT_PUBLIC_OWNER_ONLY_LAUNCH === 'true' &&
+    /^\/admin\/settings\/(team|domains)(?:\/|$)/.test(pathname)
+  ) {
+    return NextResponse.redirect(new URL('/admin', request.url));
+  }
+  if (/^\/(admin|signup|platform|track|search|api)(?:\/|$)/.test(pathname)) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    response.headers.set('Cache-Control', 'private, no-store');
+  }
+
   // Security headers
   response.headers.set('X-DNS-Prefetch-Control', 'on');
-  response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  if (request.nextUrl.protocol === 'https:')
+    response.headers.set('Strict-Transport-Security', 'max-age=31536000');
   response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
   // Admin / platform route protection - check for session cookie
-  const isProtectedAdmin =
-    pathname.startsWith('/admin') && pathname !== '/admin/login' && pathname !== '/admin/onboarding';
+  const isProtectedAdmin = pathname.startsWith('/admin') && pathname !== '/admin/login';
   const isProtectedPlatform = pathname.startsWith('/platform');
 
   if (isProtectedAdmin || isProtectedPlatform) {
@@ -92,12 +102,6 @@ export async function middleware(request: NextRequest) {
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
     }
-  }
-
-  if (pathname.startsWith('/api/')) {
-    response.headers.set('Access-Control-Allow-Origin', request.headers.get('origin') || '*');
-    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   }
 
   return response;

@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { and, count, desc, eq, gt, inArray } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
+import { publicMerchant } from '../merchant/public-merchant';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
   merchantMembers,
@@ -66,9 +67,7 @@ export class TeamService {
     const rows = await db
       .select()
       .from(merchantInvites)
-      .where(
-        and(eq(merchantInvites.merchantId, merchantId), eq(merchantInvites.status, 'pending')),
-      )
+      .where(and(eq(merchantInvites.merchantId, merchantId), eq(merchantInvites.status, 'pending')))
       .orderBy(desc(merchantInvites.createdAt));
 
     return rows.map((r) => ({
@@ -86,6 +85,7 @@ export class TeamService {
     phone: string,
     role: 'editor' | 'viewer',
   ) {
+    this.requireTeamFeatures();
     await this.billingService.assertCanAddTeamMember(merchantId);
 
     const db = this.databaseService.getDb();
@@ -148,13 +148,18 @@ export class TeamService {
       .limit(1);
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL', 'http://localhost:3001');
-    await this.smsService.sendTeamInvite(
-      phone,
-      merchantRows[0]?.displayName ?? 'فروشگاه',
-      `${frontendUrl}/admin/login`,
-    );
-
-    this.logger.log(`Team invite created for ${phone} on merchant ${merchantId}`);
+    try {
+      await this.smsService.sendTeamInvite(
+        phone,
+        merchantRows[0]?.displayName ?? 'فروشگاه',
+        `${frontendUrl}/admin/login`,
+      );
+    } catch (error) {
+      await db
+        .delete(merchantInvites)
+        .where(and(eq(merchantInvites.id, invite.id), eq(merchantInvites.status, 'pending')));
+      throw error;
+    }
 
     return {
       id: invite.id,
@@ -262,7 +267,14 @@ export class TeamService {
     return { id: memberId, removed: true };
   }
 
+  private requireTeamFeatures() {
+    if (this.configService.get<string>('OWNER_ONLY_LAUNCH') === 'true') {
+      throw new ForbiddenException('این امکان در دورهٔ دسترسی دعوتی فعال نیست.');
+    }
+  }
+
   async acceptPendingInvites(userId: string, phone: string): Promise<number> {
+    if (this.configService.get<string>('OWNER_ONLY_LAUNCH') === 'true') return 0;
     const db = this.databaseService.getDb();
     const now = new Date();
 
@@ -365,6 +377,7 @@ export class TeamService {
   }
 
   async createDomain(merchantId: string, hostname: string) {
+    this.requireTeamFeatures();
     await this.billingService.assertCanUseCustomDomain(merchantId);
 
     const normalized = hostname.toLowerCase().trim();
@@ -408,6 +421,7 @@ export class TeamService {
   }
 
   async verifyDomain(merchantId: string, domainId: string) {
+    this.requireTeamFeatures();
     const db = this.databaseService.getDb();
     const rows = await db
       .select()
@@ -460,7 +474,7 @@ export class TeamService {
         const merchant = await db
           .select({ slug: merchants.slug, status: merchants.status })
           .from(merchants)
-          .where(and(eq(merchants.slug, slug), eq(merchants.status, 'active')))
+          .where(and(eq(merchants.slug, slug), publicMerchant()))
           .limit(1);
 
         if (merchant.length > 0) {
@@ -486,7 +500,7 @@ export class TeamService {
         and(
           eq(merchantDomains.hostname, normalized),
           inArray(merchantDomains.status, ['verified', 'active']),
-          eq(merchants.status, 'active'),
+          publicMerchant(),
         ),
       )
       .limit(1);

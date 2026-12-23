@@ -2,29 +2,38 @@
 'use client';
 
 import Link from 'next/link';
-import type { Product } from '@/lib/types';
+import type { DisplayProduct } from '@/lib/showcase';
 
 interface ProductCardProps {
-  product: Product;
+  product: DisplayProduct;
+  showcase?: boolean;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, showcase }: ProductCardProps) {
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat('fa-IR').format(amount);
   };
 
   const firstImage = product.media?.[0];
+  const productHref = showcase
+    ? '/showcase/' + product.slug
+    : product.merchantSlug
+      ? `/stores/${product.merchantSlug}/products/${product.slug}`
+      : `/products/${product.slug}`;
 
   return (
     <Link
-      href={`/products/${product.slug}`}
-      className="group block bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden border border-gray-200"
+      href={productHref}
+      prefetch={false}
+      className="dl-product-card group block bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden border border-gray-200"
     >
       <div className="relative aspect-square bg-gray-100 overflow-hidden">
         {firstImage ? (
           <img
             src={firstImage.url}
             alt={firstImage.alt || product.title}
+            width="640"
+            height="640"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
           />
@@ -44,13 +53,21 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       <div className="p-4">
         {product.category && <p className="text-xs text-gray-500 mb-1">{product.category.name}</p>}
-        <h3 className="text-sm font-medium text-gray-900 mb-2 line-clamp-2 min-h-[2.5rem]">
+        <h3 className="text-sm font-medium text-gray-900 mb-2 line-clamp-2 min-h-[2.5rem] break-words">
           {product.title}
         </h3>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-1">
           <div className="text-lg font-bold text-gray-900">
-            {formatPrice(product.priceAmount)} {product.priceCurrency}
+            {product.priceAmount > 0
+              ? `${formatPrice(product.priceAmount)} ${product.priceCurrency === 'IRR' ? 'ریال' : product.priceCurrency}`
+              : 'قیمت ثبت نشده'}
           </div>
+          {product.availabilityStatus === 'in_stock' && (
+            <span className="text-xs text-green-700">موجود</span>
+          )}
+          {product.availabilityStatus && product.availabilityStatus !== 'in_stock' && (
+            <span className="text-xs text-amber-700">ناموجود</span>
+          )}
         </div>
       </div>
     </Link>

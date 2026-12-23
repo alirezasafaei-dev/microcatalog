@@ -5,7 +5,7 @@ const TOKEN_EXPIRY_KEY = 'microcatalog_token_expiry';
 const COOKIE_NAME = 'mc_session';
 
 interface SessionResponse {
-  token: string;
+  token?: string;
   expiresAt: string;
   user: {
     id: string;
@@ -28,10 +28,11 @@ interface SessionResponse {
   };
 }
 
-function setCookie(name: string, value: string, expiresAt: string): void {
+function setSessionMarker(expiresAt: string): void {
   if (typeof document === 'undefined') return;
   const expires = new Date(expiresAt).toUTCString();
-  document.cookie = `${name}=${value}; path=/; expires=${expires}; SameSite=Lax; Secure`;
+  // Middleware only needs a presence hint. Do not send a bearer credential with every page and image.
+  document.cookie = `${COOKIE_NAME}=present; path=/; expires=${expires}; SameSite=Lax; Secure`;
 }
 
 function deleteCookie(name: string): void {
@@ -52,9 +53,11 @@ export async function verifyOtp(phone: string, otp: string): Promise<SessionResp
     body: JSON.stringify({ phone, otp }),
   });
   if (result.token) {
-    localStorage.setItem(TOKEN_KEY, result.token);
-    localStorage.setItem(TOKEN_EXPIRY_KEY, result.expiresAt);
-    setCookie(COOKIE_NAME, result.token, result.expiresAt);
+    setSessionToken(result.token, result.expiresAt);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_EXPIRY_KEY);
+    setSessionMarker(result.expiresAt);
   }
   return result;
 }
@@ -77,25 +80,34 @@ export function getToken(): string | null {
   return token;
 }
 
+function hasSessionMarker(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.cookie.split(';').some((item) => item.trim() === COOKIE_NAME + '=present')
+  );
+}
+
 export async function logout(): Promise<void> {
   const token = getToken();
-  if (token) {
+  if (token || hasSessionMarker()) {
     try {
-      await fetchApi<{ success: boolean; message: string }>('/auth/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+      await fetchApi<{ success: boolean; message: string }>('/auth/session', {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-    } catch {
-      // ignore logout errors
+    } catch (error) {
+      // Only a successful server response clears an HttpOnly credential. Allow a retry if offline.
+      const code = error instanceof Error && 'code' in error ? error.code : undefined;
+      if (!token && code !== 'AUTH_TOKEN_INVALID' && code !== 'AUTH_SESSION_REVOKED') {
+        throw new Error('خروج کامل نشد. اتصال را بررسی کنید و دوباره خروج را بزنید.');
+      }
     }
   }
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(TOKEN_EXPIRY_KEY);
-  deleteCookie(COOKIE_NAME);
+  removeToken();
 }
 
 export function isAuthenticated(): boolean {
-  return getToken() !== null;
+  return getToken() !== null || hasSessionMarker();
 }
 
 export function removeToken(): void {
@@ -109,7 +121,7 @@ export function setSessionToken(token: string, expiresAt: string): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(TOKEN_EXPIRY_KEY, expiresAt);
-  setCookie(COOKIE_NAME, token, expiresAt);
+  setSessionMarker(expiresAt);
 }
 
 export interface SessionInfo {
@@ -132,11 +144,11 @@ export interface SessionInfo {
 
 export async function getSession(): Promise<SessionInfo> {
   const token = getToken();
-  if (!token) {
+  if (!token && !hasSessionMarker()) {
     throw new Error('Not authenticated');
   }
   return fetchApi<SessionInfo>('/auth/session', {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }
 

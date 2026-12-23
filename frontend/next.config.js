@@ -5,6 +5,8 @@ const nextConfig = {
   poweredByHeader: false,
   compress: true,
   output: 'standalone',
+  turbopack: { root: require('node:path').resolve(__dirname, '..') },
+  outputFileTracingRoot: require('node:path').resolve(__dirname, '..'),
 
   images: {
     remotePatterns: [
@@ -18,6 +20,8 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
     NEXT_PUBLIC_BASE_DOMAIN: process.env.NEXT_PUBLIC_BASE_DOMAIN,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED: process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED,
   },
 
   async headers() {

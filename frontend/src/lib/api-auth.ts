@@ -1,6 +1,6 @@
 import { ApiError, API_BASE_URL } from './api';
 import { getToken, removeToken } from './auth';
-import type { ApiResult } from './types';
+import type { ApiResponse, ApiResult } from './types';
 
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1000;
@@ -26,8 +26,15 @@ function handleAuthRedirect() {
 export async function fetchAuthApi<T>(
   endpoint: string,
   options?: RequestInit,
-  retryCount = 0,
 ): Promise<T> {
+  return (await fetchAuthResponse<T>(endpoint, options)).data;
+}
+
+export async function fetchAuthResponse<T>(
+  endpoint: string,
+  options?: RequestInit,
+  retryCount = 0,
+): Promise<ApiResponse<T>> {
   const token = getToken();
   const url = `${API_BASE_URL}${endpoint}`;
 
@@ -56,9 +63,10 @@ export async function fetchAuthApi<T>(
       });
     }
 
-    if (isRetryable(response.status) && retryCount < MAX_RETRIES) {
+    const safeRead = ['GET', 'HEAD'].includes(options?.method?.toUpperCase() ?? 'GET');
+    if (safeRead && isRetryable(response.status) && retryCount < MAX_RETRIES) {
       await sleep(RETRY_DELAY_MS * (retryCount + 1));
-      return fetchAuthApi<T>(endpoint, options, retryCount + 1);
+      return fetchAuthResponse<T>(endpoint, options, retryCount + 1);
     }
 
     const text = await response.text();
@@ -66,7 +74,7 @@ export async function fetchAuthApi<T>(
     try {
       data = JSON.parse(text) as ApiResult<T>;
     } catch {
-      throw new Error(`HTTP ${response.status}: ${text.slice(0, 200)}`);
+      throw new Error(`HTTP ${response.status}`);
     }
 
     if (!response.ok) {
@@ -80,7 +88,7 @@ export async function fetchAuthApi<T>(
       throw new ApiError(data.error);
     }
 
-    return data.data;
+    return data;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err instanceof ApiError) throw err;

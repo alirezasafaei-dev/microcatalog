@@ -128,4 +128,20 @@ export class PublicProductController {
   async findBySlug(@Param('slug') slug: string) {
     return this.productService.findBySlugPublic(slug);
   }
+
+}
+
+@ApiTags('Public Store Products')
+@Controller('public/stores')
+export class PublicStoreProductController {
+  constructor(private readonly productService: ProductService) {}
+
+  @Get(':merchantSlug/products/:slug')
+  @ApiOperation({ summary: 'Get a published product in its store' })
+  async findByStoreAndSlug(
+    @Param('merchantSlug') merchantSlug: string,
+    @Param('slug') slug: string,
+  ) {
+    return this.productService.findBySlugPublic(slug, merchantSlug);
+  }
 }

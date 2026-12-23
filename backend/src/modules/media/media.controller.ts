@@ -65,7 +65,7 @@ export class MediaController {
     },
   })
   @ApiParam({ name: 'id', description: 'Product ID' })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
   async uploadProductMedia(
     @Param('id') productId: string,
     @UploadedFile() file: Express.Multer.File,

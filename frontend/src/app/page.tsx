@@ -1,148 +1,107 @@
-// path: frontend/src/app/page.tsx
-'use client';
-
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { getProducts } from '@/lib/products';
-import { getCategories } from '@/lib/categories';
-import type { Product, Category } from '@/lib/types';
+import { brand, description, pageMetadata, siteUrl } from '@/lib/site';
+import ShopPreview from '@/components/ShopPreview';
+import SiteIcon from '@/components/SiteIcon';
+import SiteFaq from '@/components/SiteFaq';
+import { TextLink } from '@/components/PageIntro';
 import ProductGrid from '@/components/ProductGrid';
-import FilterBar from '@/components/FilterBar';
-import Pagination from '@/components/Pagination';
+import { collection } from '@/lib/showcase';
+
+export const metadata = pageMetadata('/');
+
+const benefits = [
+  ['store', 'ویترین اختصاصی شما', 'عکس، قیمت و موجودی هر کالا را یک‌جا به‌روز کنید.'],
+  ['link', 'یک لینک برای همه‌جا', 'آدرس ویترین را در پیام‌رسان یا صفحهٔ اجتماعی خود بگذارید.'],
+  ['orders', 'سفارش‌های قابل پیگیری', 'درخواست‌ها را در پنل ببینید و هر کدام را تأیید یا رد کنید.'],
+] as const;
 
 export default function HomePage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
-
-  const pageSize = 12;
-
-  useEffect(() => {
-    async function loadData() {
-      try {
-        setLoading(true);
-        setLoadError(null);
-
-        // Load categories
-        const categoriesData = await getCategories();
-        setCategories(categoriesData.categories);
-
-        // Load products
-        const productsData = await getProducts({
-          page: currentPage,
-          pageSize,
-          categoryId: selectedCategory || undefined,
-          q: searchQuery || undefined,
-        });
-
-        setProducts(productsData.products);
-        setTotalPages(productsData.meta.totalPages);
-        setTotal(productsData.meta.total);
-      } catch (error) {
-        console.error('Failed to load data:', error);
-        setLoadError('خطا در بارگذاری اطلاعات. لطفاً دوباره تلاش کنید.');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    void loadData();
-  }, [currentPage, selectedCategory, searchQuery, retryCount]);
-
-  const handleCategoryChange = (categoryId: string | null) => {
-    setSelectedCategory(categoryId);
-    setCurrentPage(1);
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: brand,
+    url: siteUrl.href,
+    inLanguage: 'fa-IR',
+    description,
   };
-
-  const handleSearchChange = (query: string) => {
-    setSearchQuery(query);
-    setCurrentPage(1);
-  };
-
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   return (
-    <main className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white shadow-sm sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-bold text-gray-900">کاتالوگ محصولات</h1>
-            <div className="text-sm text-gray-500">{total > 0 && `${total} محصول`}</div>
+    <main className="dl-home">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
+      />
+      <div className="dl-container dl-hero">
+        <div className="dl-hero-copy">
+          <div className="dl-kicker">ویترین آنلاین برای فروش مستقیم</div>
+          <h1>
+            فروشگاه شما،
+            <br />
+            <em>در یک لینک</em>
+          </h1>
+          <p>
+            کالاهایتان را با عکس و قیمت بچینید، لینک ویترین را بفرستید و درخواست‌های سفارش را مستقیم
+            از مشتری بگیرید.
+          </p>
+          <div className="dl-buttons">
+            <Link className="dl-btn" href="/showcase">
+              دیدن نمونه ویترین <SiteIcon name="arrow" />
+            </Link>
+            <Link className="dl-btn dl-outline" href="/how-it-works">
+              چطور کار می‌کند؟
+            </Link>
           </div>
+          <small>ورود فروشندگان فعلاً دعوتی است. خریدار به حساب نیاز ندارد.</small>
         </div>
-      </header>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Category Cards */}
-        {categories.length > 0 && !searchQuery && !selectedCategory && (
-          <div className="mb-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">دسته‌بندی‌ها</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={`/categories/${cat.slug}`}
-                  className="block p-4 bg-white rounded-lg border border-gray-200 hover:border-blue-300 hover:shadow-sm transition-all"
-                >
-                  <h3 className="font-medium text-gray-900 text-sm">{cat.name}</h3>
-                  {cat.productCount !== undefined && (
-                    <p className="text-xs text-gray-500 mt-1">{cat.productCount} محصول</p>
-                  )}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Filter Bar */}
-        <FilterBar
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onCategoryChange={handleCategoryChange}
-          searchQuery={searchQuery}
-          onSearchChange={handleSearchChange}
-        />
-
-        {/* Error State */}
-        {loadError && !loading && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md text-center">
-            <p className="text-red-700 text-sm mb-2">{loadError}</p>
-            <button
-              onClick={() => setRetryCount((c) => c + 1)}
-              className="text-sm text-blue-600 hover:text-blue-800 underline"
-            >
-              تلاش مجدد
-            </button>
-          </div>
-        )}
-
-        {/* Products Grid */}
-        <div className="mt-8">
-          <ProductGrid products={products} loading={loading} />
-        </div>
-
-        {/* Pagination */}
-        {!loading && totalPages > 1 && (
-          <div className="mt-8 flex justify-center">
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={handlePageChange}
-            />
-          </div>
-        )}
+        <ShopPreview />
       </div>
+      <section className="dl-value" aria-label="مزایای دکان‌لینک">
+        <div className="dl-container dl-benefits">
+          {benefits.map(([icon, title, copy]) => (
+            <div key={icon}>
+              <span className="dl-icon">
+                <SiteIcon name={icon} size={26} />
+              </span>
+              <div>
+                <h2>{title}</h2>
+                <p>{copy}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="dl-container dl-section">
+        <header className="dl-section-top">
+          <div>
+            <div className="dl-kicker">از نگاه خریدار</div>
+            <h2>ویترین نمونهٔ سفال‌خانه</h2>
+          </div>
+          <TextLink href="/showcase">جست‌وجو در ویترین</TextLink>
+        </header>
+        <ProductGrid products={collection} showcase />
+        <p className="dl-fine">
+          این چهار کالا برای نمایش نحوهٔ کار ویترین‌اند و امکان سفارش ندارند.
+        </p>
+      </section>
+      <section className="dl-container dl-band">
+        <div>
+          <div className="dl-kicker">برای فروشنده</div>
+          <h2>از اولین عکس تا اولین درخواست</h2>
+          <p>
+            با حساب دعوت‌شده وارد شوید. راهنمای شروع، ساخت ویترین و انتشار اولین محصول را قدم‌به‌قدم
+            نشان می‌دهد.
+          </p>
+        </div>
+        <Link href="/guide" className="dl-btn">
+          راهنمای شروع <SiteIcon name="arrow" />
+        </Link>
+      </section>
+      <section className="dl-container dl-section dl-split">
+        <div>
+          <h2>پرسش‌های متداول</h2>
+          <TextLink href="/faq">همهٔ پرسش‌ها</TextLink>
+        </div>
+        <SiteFaq limit={4} />
+      </section>
     </main>
   );
 }

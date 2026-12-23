@@ -38,7 +38,7 @@ export default function TeamSettingsPage() {
       const [usageData, membersData, invitesData] = await Promise.all([
         getTeamUsage(),
         listTeamMembers(),
-        listTeamInvites().catch(() => [] as TeamInvite[]),
+        listTeamInvites().catch((): TeamInvite[] => []),
       ]);
       setUsage(usageData);
       setMembers(membersData);

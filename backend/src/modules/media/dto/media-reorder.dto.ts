@@ -1,14 +1,23 @@
 // path: backend/src/modules/media/dto/media-reorder.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsNotEmpty, IsString, IsInt, Min, ArrayMinSize } from 'class-validator';
+import {
+  IsArray,
+  IsUUID,
+  IsInt,
+  Min,
+  ArrayMinSize,
+  ValidateNested,
+  ArrayUnique,
+} from 'class-validator';
+
+import { Type } from 'class-transformer';
 
 export class MediaReorderItemDto {
   @ApiProperty({
     description: 'Media item ID',
     example: 'med_001',
   })
-  @IsString()
-  @IsNotEmpty()
+  @IsUUID('4')
   id: string;
 
   @ApiProperty({
@@ -31,5 +40,8 @@ export class MediaReorderDto {
   })
   @IsArray()
   @ArrayMinSize(1)
+  @Type(() => MediaReorderItemDto)
+  @ValidateNested({ each: true })
+  @ArrayUnique((item: MediaReorderItemDto) => item.id)
   items: MediaReorderItemDto[];
 }

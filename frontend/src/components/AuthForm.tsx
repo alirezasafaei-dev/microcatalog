@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { type FormEvent, useState } from 'react';
 import { requestOtp, verifyOtp } from '@/lib/auth';
 
 type Step = 'phone' | 'otp';
@@ -20,29 +19,32 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
+  const handleRequestOtp = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
+    if (loading || !phone.trim()) return;
     setLoading(true);
+    setError('');
     try {
-      await requestOtp(phone);
+      const response = await requestOtp(phone);
+      if (!response.success) throw new Error();
       setStep('otp');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'خطا در ارسال کد');
+    } catch {
+      setError('ارسال کد انجام نشد. شماره و دسترسی دعوت را بررسی کنید و کمی بعد دوباره تلاش کنید.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading || !otp.trim()) return;
     setError('');
     setLoading(true);
     try {
       await verifyOtp(phone, otp);
       onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'کد نامعتبر است');
+    } catch {
+      setError('شماره یا کد ورود معتبر نیست یا دسترسی فعال ندارید.');
     } finally {
       setLoading(false);
     }
@@ -54,40 +56,75 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
       {subtitle && <p className="text-sm text-center text-gray-600 mb-6">{subtitle}</p>}
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">{error}</div>
+        <div role="alert" className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">
+          {error}
+        </div>
       )}
 
       {step === 'phone' ? (
-        <form onSubmit={(e) => { void handleRequestOtp(e); }} className="space-y-4">
+        <form key="phone" onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">شماره موبایل</label>
+            <label htmlFor="member-phone" className="block text-sm font-medium text-gray-700 mb-1">
+              شماره موبایل
+            </label>
             <input
+              id="member-phone"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+989123456789"
+              placeholder="09…"
               dir="ltr"
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-left"
               required
             />
           </div>
+          <p className="text-sm text-gray-600">
+            کد ورود با پیامک ارسال می‌شود و پنج دقیقه اعتبار دارد.
+          </p>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !phone.trim()}
             className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
           >
-            {loading ? 'در حال ارسال...' : 'ارسال کد تایید'}
+            {loading ? 'در حال ارسال…' : 'ارسال کد ورود'}
+          </button>
+          <button
+            type="button"
+            disabled={loading || !phone.trim()}
+            onClick={(event) => {
+              event.preventDefault();
+              setError('');
+              setStep('otp');
+            }}
+            className="w-full py-2 text-sm text-gray-600 hover:text-gray-900"
+          >
+            کد ورود دارم
           </button>
         </form>
       ) : (
-        <form onSubmit={(e) => { void handleVerifyOtp(e); }} className="space-y-4">
+        <form
+          key="otp"
+          onSubmit={(e) => {
+            void handleVerifyOtp(e);
+          }}
+          className="space-y-4"
+        >
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">کد تایید</label>
+            <p className="mb-3 text-sm text-gray-600">
+              کد شش‌رقمی پیامک را اینجا وارد کنید. کد را با کسی به اشتراک نگذارید.
+            </p>
+            <label htmlFor="member-otp" className="block text-sm font-medium text-gray-700 mb-1">
+              کد تأیید
+            </label>
             <input
-              type="text"
+              type="password"
+              id="member-otp"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
-              placeholder="123456"
+              placeholder="کد شش‌رقمی"
               dir="ltr"
               maxLength={6}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-left tracking-widest"
@@ -99,11 +136,17 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
             disabled={loading}
             className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
           >
-            {loading ? 'در حال تایید...' : 'تایید و ادامه'}
+            {loading ? 'در حال تایید...' : 'تأیید و ادامه'}
           </button>
           <button
             type="button"
-            onClick={() => { setStep('phone'); setOtp(''); setError(''); }}
+            disabled={loading}
+            onClick={(event) => {
+              event.preventDefault();
+              setStep('phone');
+              setOtp('');
+              setError('');
+            }}
             className="w-full py-2 text-sm text-gray-600 hover:text-gray-900"
           >
             تغییر شماره موبایل

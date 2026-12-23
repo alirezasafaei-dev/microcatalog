@@ -32,12 +32,14 @@ export interface ApiMeta {
 export interface Product {
   id: string;
   slug: string;
+  merchantSlug?: string;
   title: string;
   summary?: string;
   description?: string;
   status: 'draft' | 'published' | 'archived';
   priceAmount: number;
   priceCurrency: string;
+  availabilityStatus?: 'in_stock' | 'out_of_stock' | 'preorder';
   categoryId?: string;
   category?: {
     id: string;

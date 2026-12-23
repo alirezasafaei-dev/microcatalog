@@ -11,7 +11,7 @@ const config: Config = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
-  setupFilesAfterEnv: [],
+  setupFiles: ['<rootDir>/jest.contract.setup.ts'],
   testTimeout: 30000,
   maxWorkers: 1,
 };

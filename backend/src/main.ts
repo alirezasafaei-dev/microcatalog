@@ -123,7 +123,8 @@ async function bootstrap(): Promise<void> {
 
   // ── Start ────────────────────────────────────────────────
   const port = process.env.PORT ?? 3000;
-  await app.listen(port);
+  if (process.env.BIND_ADDRESS) await app.listen(port, process.env.BIND_ADDRESS);
+  else await app.listen(port);
   logger.log(`🚀 Application running on port ${port}`);
   logger.log(`📚 Environment: ${process.env.NODE_ENV || 'development'}`);
   if (!isProduction) {

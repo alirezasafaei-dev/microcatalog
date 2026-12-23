@@ -1,41 +1,54 @@
-import { MetadataRoute } from 'next';
+import type { MetadataRoute } from 'next';
 import { API_BASE_URL } from '@/lib/api';
+import { publicPages, siteUrl } from '@/lib/site';
 
-interface SitemapProduct {
-  slug: string;
-  updatedAt: string;
-}
+export const dynamic = 'force-dynamic';
+
+type PublicItem = { slug: string; merchantSlug?: string; updatedAt?: string };
+const segment = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3001';
-
-  const staticPages: MetadataRoute.Sitemap = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 1,
-    },
-  ];
-
-  try {
-    const res = await fetch(`${API_BASE_URL}/public/products?limit=1000`, {
-      next: { revalidate: 300 },
+  const links = new Map<string, MetadataRoute.Sitemap[number]>();
+  const add = (path: string, modified?: string) => {
+    const url = new URL(path, siteUrl).href;
+    const date = modified ? new Date(modified) : undefined;
+    links.set(url, {
+      url,
+      ...(date && Number.isFinite(date.getTime()) ? { lastModified: date } : {}),
     });
-    if (res.ok) {
-      const json = await res.json();
-      const products: SitemapProduct[] = json.data?.items || [];
-      const productPages: MetadataRoute.Sitemap = products.map((p) => ({
-        url: `${baseUrl}/products/${p.slug}`,
-        lastModified: new Date(p.updatedAt),
-        changeFrequency: 'weekly' as const,
-        priority: 0.8,
-      }));
-      staticPages.push(...productPages);
+  };
+  Object.keys(publicPages).forEach((path) => add(path));
+
+  // Only the published catalog can contribute tenant URLs. Do not list empty or private shops.
+  try {
+    for (let page = 1; page <= 100; page++) {
+      const result = await fetch(API_BASE_URL + '/public/products?limit=100&page=' + page, {
+        next: { revalidate: 300 },
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!result.ok) break;
+      const response = (await result.json()) as {
+        data?: { items: PublicItem[]; meta?: { totalPages: number } };
+      };
+      const items = response.data?.items;
+      if (!Array.isArray(items) || !items.length) break;
+      for (const item of items) {
+        if (
+          !item.merchantSlug ||
+          !segment.test(item.merchantSlug) ||
+          !item.slug ||
+          !segment.test(item.slug)
+        )
+          continue;
+        const path = '/stores/' + item.merchantSlug;
+        add(path);
+        add(path + '/products/' + item.slug, item.updatedAt);
+      }
+      if (page >= (response.data?.meta?.totalPages ?? 1)) break;
     }
   } catch {
-    // fallback to static only
+    // The verified static pages remain available during an API interruption.
+    console.warn('Sitemap catalog currently unavailable');
   }
-
-  return staticPages;
+  return [...links.values()];
 }

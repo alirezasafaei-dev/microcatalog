@@ -1,3 +1,4 @@
+import { randomInt, randomUUID } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
 import { PasswordUtil } from '../utils/password.util';
@@ -11,21 +12,18 @@ export interface SeededMerchantAuth {
   otp: string;
 }
 
-export async function seedMerchantWithAuth(
-  db: TestDb,
-  options: {
-    phone: string;
-    displayName?: string;
-    slug?: string;
-    otp?: string;
-    platformRole?: 'none' | 'super_admin' | 'support';
-  },
-): Promise<SeededMerchantAuth> {
-  const otp = options.otp ?? '123456';
-  const otpHash = await PasswordUtil.hash(otp);
+interface MerchantOptions {
+  phone: string;
+  displayName?: string;
+  slug?: string;
+  otp?: string;
+  platformRole?: 'none' | 'super_admin' | 'support';
+}
+
+export async function seedMerchant(db: TestDb, options: MerchantOptions) {
   const userId = crypto.randomUUID();
   const merchantId = crypto.randomUUID();
-  const slug = options.slug ?? `store-${options.phone.replace(/\D/g, '')}`;
+  const slug = options.slug ?? `store-${randomUUID()}`;
 
   await db.insert(schema.users).values({
     id: userId,
@@ -55,6 +53,16 @@ export async function seedMerchantWithAuth(
     theme: 'default',
   });
 
+  return { userId, merchantId, phone: options.phone };
+}
+
+export async function seedMerchantWithAuth(
+  db: TestDb,
+  options: MerchantOptions,
+): Promise<SeededMerchantAuth> {
+  const account = await seedMerchant(db, options);
+  const otp = options.otp ?? randomInt(100000, 1000000).toString();
+  const otpHash = await PasswordUtil.hash(otp);
   await db.insert(schema.otpChallenges).values({
     phone: options.phone,
     otpHash,
@@ -63,5 +71,5 @@ export async function seedMerchantWithAuth(
     maxAttempts: 5,
   });
 
-  return { userId, merchantId, phone: options.phone, otp };
+  return { ...account, otp };
 }

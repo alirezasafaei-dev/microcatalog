@@ -1,13 +1,14 @@
 // ProductGrid component - Responsive grid layout for products
-import type { Product } from '@/lib/types';
+import type { DisplayProduct } from '@/lib/showcase';
 import ProductCard from './ProductCard';
 
 interface ProductGridProps {
-  products: Product[];
+  products: DisplayProduct[];
+  showcase?: boolean;
   loading?: boolean;
 }
 
-export default function ProductGrid({ products, loading }: ProductGridProps) {
+export default function ProductGrid({ products, loading, showcase }: ProductGridProps) {
   if (loading) {
     return (
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -47,7 +48,7 @@ export default function ProductGrid({ products, loading }: ProductGridProps) {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {products.map((product) => (
-        <ProductCard key={product.id} product={product} />
+        <ProductCard key={product.id} product={product} showcase={showcase} />
       ))}
     </div>
   );

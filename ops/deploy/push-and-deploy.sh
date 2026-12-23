@@ -15,7 +15,7 @@ Usage: $(basename "$0") [options]
 Deploys local codebase to VPS and runs ops/deploy/deploy.sh remotely.
 
 Options:
-  --env <production|staging>   Target environment (default: production)
+  --env production              Legacy production workflow; staging is blocked
   --ssh-key <path>             SSH private key (default: ~/.ssh/microcatalog_deploy)
   --dry-run                    Show rsync command without executing
   -h, --help                   Show help
@@ -29,17 +29,20 @@ USAGE
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --env) ENVIRONMENT="${2:-}"; shift 2 ;;
+    --env)
+      # Reject staging immediately, even when a later --env overrides it.
+      case "${2:-}" in
+        production) shift 2 ;;
+        staging) echo "Staging is disabled in this script; use a separately verified isolated pilot workflow." >&2; exit 1 ;;
+        *) echo "Invalid --env" >&2; exit 1 ;;
+      esac
+      ;;
     --ssh-key) SSH_KEY="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown: $1" >&2; usage; exit 1 ;;
   esac
 done
-
-[[ "$ENVIRONMENT" == "production" || "$ENVIRONMENT" == "staging" ]] || {
-  echo "Invalid --env" >&2; exit 1
-}
 
 VPS_ENV="$ROOT/.env.vps"
 [[ -f "$VPS_ENV" ]] && set -a && source "$VPS_ENV" && set +a
@@ -49,8 +52,8 @@ USERNAME="${USERNAME:-ubuntu}"
 SSH_PORT="${PORT:-22}"
 SSH_KEY="${SSH_KEY/#\~/$HOME}"
 
-[[ -n "$VPS_IP" ]] || { echo "Missing VPS_IP in .env.vps" >&2; exit 1 }
-[[ -f "$SSH_KEY" ]] || { echo "SSH key not found: $SSH_KEY" >&2; exit 1 }
+[[ -n "$VPS_IP" ]] || { echo "Missing VPS_IP in .env.vps" >&2; exit 1; }
+[[ -f "$SSH_KEY" ]] || { echo "SSH key not found: $SSH_KEY" >&2; exit 1; }
 
 PROD_ENV="$ROOT/.env.production"
 [[ -f "$PROD_ENV" ]] || {

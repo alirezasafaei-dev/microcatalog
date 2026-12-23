@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { createCheckout, getBillingCurrent, type BillingCurrent } from '@/lib/billing';
 
 export default function BillingSettingsPage() {
+  const checkoutEnabled = process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED !== 'false';
   const searchParams = useSearchParams();
   const paymentStatus = searchParams.get('status');
   const [billing, setBilling] = useState<BillingCurrent | null>(null);
@@ -29,6 +30,7 @@ export default function BillingSettingsPage() {
   }, []);
 
   const handleUpgrade = async (planCode: string) => {
+    if (!checkoutEnabled) return;
     setUpgrading(planCode);
     setError('');
     try {
@@ -48,15 +50,15 @@ export default function BillingSettingsPage() {
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">صورتحساب و پلن</h1>
-        <p className="text-gray-600 mt-1">مدیریت اشتراک و پرداخت با زرین‌پال</p>
+        <p className="text-gray-600 mt-1">{checkoutEnabled ? 'مدیریت اشتراک و پرداخت با زرین‌پال' : 'مدیریت اشتراک. پرداخت آنلاین فعلاً فعال نیست.'}</p>
       </div>
 
-      {paymentStatus === 'success' && (
+      {checkoutEnabled && paymentStatus === 'success' && (
         <div className="p-4 bg-green-50 text-green-800 rounded-md text-sm">
           پرداخت با موفقیت انجام شد. پلن شما فعال شد.
         </div>
       )}
-      {paymentStatus === 'failed' && (
+      {checkoutEnabled && paymentStatus === 'failed' && (
         <div className="p-4 bg-red-50 text-red-800 rounded-md text-sm">
           پرداخت ناموفق بود. لطفاً دوباره تلاش کنید.
         </div>
@@ -87,7 +89,7 @@ export default function BillingSettingsPage() {
               محصولات: {billing.usage.productCount}
               {billing.usage.productLimit !== null && ` / ${billing.usage.productLimit}`}
             </p>
-            {billing.usage.productsRemaining !== null && billing.usage.productsRemaining <= 1 && (
+            {checkoutEnabled && billing.usage.productsRemaining !== null && billing.usage.productsRemaining <= 1 && (
               <p className="text-sm text-amber-700 mt-2">
                 نزدیک به سقف پلن هستید.{' '}
                 <button
@@ -101,7 +103,7 @@ export default function BillingSettingsPage() {
             )}
           </div>
 
-          {billing.plan.code !== 'pro' && (
+          {checkoutEnabled && billing.plan.code !== 'pro' && (
             <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-3">
               <h2 className="font-semibold text-gray-900">ارتقای پلن</h2>
               {billing.plan.code === 'free' && (

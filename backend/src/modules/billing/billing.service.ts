@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, count, desc, eq, gt, sql } from 'drizzle-orm';
@@ -239,7 +240,14 @@ export class BillingService {
     }
   }
 
+  private requireCheckoutEnabled() {
+    if (this.configService.get('BILLING_CHECKOUT_ENABLED') === 'false') {
+      throw new ServiceUnavailableException('Online payments are unavailable');
+    }
+  }
+
   async createCheckout(merchantId: string, planCodeInput: string, providerInput?: string) {
+    this.requireCheckoutEnabled();
     const planCode = normalizePlanCode(planCodeInput);
 
     if (!isPaidPlan(planCode)) {
@@ -311,6 +319,7 @@ export class BillingService {
   }
 
   async handleCallback(query: Record<string, string | undefined>) {
+    this.requireCheckoutEnabled();
     const provider = this.paymentService.resolveProvider(query.provider ?? 'MOCK');
     const callbackRef = (query.callbackRef ?? '').trim();
     const providerRef = (query.Authority ?? query.providerRef ?? '').trim();

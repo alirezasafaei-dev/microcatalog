@@ -4,7 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, count, desc, eq, gt, ilike, or, sql, sum } from 'drizzle-orm';
+import { and, count, desc, eq, gt, ilike, or, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
   merchants,
@@ -22,6 +22,8 @@ import { AuthService } from '../auth/auth.service';
 import { PasswordUtil } from '../../shared/utils/password.util';
 import { randomBytes } from 'crypto';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
+
+export type PlatformActor = { userId: string; merchantId: string };
 
 @Injectable()
 export class PlatformService {
@@ -295,7 +297,7 @@ export class PlatformService {
   async updateMerchantStatus(
     merchantId: string,
     status: 'active' | 'suspended',
-    actorUserId: string,
+    actor: PlatformActor,
   ) {
     const db = this.databaseService.getDb();
     const existing = await db.select().from(merchants).where(eq(merchants.id, merchantId)).limit(1);
@@ -314,7 +316,7 @@ export class PlatformService {
       .where(eq(merchants.id, merchantId));
 
     await this.auditService.logEvent({
-      actorId: actorUserId,
+      actorId: actor.merchantId,
       actorType: 'platform',
       eventType:
         status === 'suspended'
@@ -322,14 +324,14 @@ export class PlatformService {
           : ('PLATFORM_MERCHANT_ACTIVATED' as AuditEventType),
       entityType: EntityType.MERCHANT,
       entityId: merchantId,
-      payload: { status, previousStatus: existing[0].status },
+      payload: { status, previousStatus: existing[0].status, actorUserId: actor.userId },
     });
 
-    this.logger.log(`Platform ${status} merchant ${merchantId} by ${actorUserId}`);
+    this.logger.log(`Platform merchant status updated to ${status}`);
     return { id: merchantId, status };
   }
 
-  async impersonateMerchant(merchantId: string, actorUserId: string) {
+  async impersonateMerchant(merchantId: string, actor: PlatformActor) {
     const db = this.databaseService.getDb();
 
     const ownerRows = await db
@@ -362,12 +364,12 @@ export class PlatformService {
     });
 
     await this.auditService.logEvent({
-      actorId: actorUserId,
+      actorId: actor.merchantId,
       actorType: 'platform',
       eventType: 'PLATFORM_IMPERSONATION' as AuditEventType,
       entityType: EntityType.MERCHANT,
       entityId: merchantId,
-      payload: { impersonatedUserId: owner.userId },
+      payload: { impersonatedUserId: owner.userId, actorUserId: actor.userId },
     });
 
     const session = await this.authService.getSessionFromToken(sessionToken);

@@ -34,20 +34,18 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     this.pool = new Pool(poolConfig);
 
-    this.pool.on('error', (err: Error) => {
-      this.logger.error('Unexpected database error', err.stack);
+    this.pool.on('error', () => {
+      this.logger.error('Unexpected database connection error');
     });
 
-    this.db = drizzle(this.pool, { schema, logger: true });
+    // SQL bind values include contact details, OTP hashes and session material.
+    this.db = drizzle(this.pool, { schema });
 
     try {
       await this.pool.query('SELECT 1');
       this.logger.log('Database connection established successfully');
     } catch (error) {
-      this.logger.error(
-        'Failed to connect to database',
-        error instanceof Error ? error.stack : String(error),
-      );
+      this.logger.error('Failed to connect to database');
       throw error;
     }
   }

@@ -5,6 +5,7 @@ import {
   IsUUID,
   IsInt,
   Min,
+  Max,
   MinLength,
   Matches,
   MaxLength,
@@ -48,12 +49,13 @@ export class UpdateProductDto {
   categoryId?: string;
 
   @ApiProperty({
-    description: 'Price amount in smallest currency unit (tomans for IRR)',
+    description: 'Unit price in Iranian rials',
     required: false,
   })
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(1)
+  @Max(999999999999999)
   priceAmount?: number;
 
   @ApiProperty({ description: 'Price currency (MVP: only IRR supported)', required: false })
@@ -70,7 +72,7 @@ export class UpdateProductDto {
   @IsOptional()
   @IsString()
   @Matches(/^(in_stock|out_of_stock|preorder)$/)
-  availabilityStatus?: string;
+  availabilityStatus?: 'in_stock' | 'out_of_stock' | 'preorder';
 
   @ApiProperty({ description: 'Product attributes', type: [ProductAttributeDto], required: false })
   @IsOptional()

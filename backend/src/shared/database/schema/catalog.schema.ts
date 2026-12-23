@@ -1,5 +1,6 @@
 import {
   index,
+  uniqueIndex,
   integer,
   jsonb,
   pgEnum,
@@ -13,6 +14,11 @@ import { merchants } from './merchants.schema';
 
 export const categoryStatus = pgEnum('category_status', ['active', 'inactive']);
 export const productStatus = pgEnum('product_status', ['draft', 'published', 'archived']);
+export const productAvailabilityStatus = pgEnum('product_availability_status', [
+  'in_stock',
+  'out_of_stock',
+  'preorder',
+]);
 
 export const categories = pgTable(
   'categories',
@@ -48,6 +54,9 @@ export const products = pgTable(
     summary: varchar('summary', { length: 500 }),
     description: text('description'),
     priceText: varchar('price_text', { length: 80 }),
+    availabilityStatus: productAvailabilityStatus('availability_status')
+      .notNull()
+      .default('in_stock'),
     attributes: jsonb('attributes'),
     seo: jsonb('seo'),
     status: productStatus('status').notNull().default('draft'),
@@ -59,6 +68,7 @@ export const products = pgTable(
   },
   (table) => ({
     merchantStatusIdx: index('products_merchant_status_idx').on(table.merchantId, table.status),
+    merchantSlugIdx: uniqueIndex('products_merchant_slug_idx').on(table.merchantId, table.slug),
     slugIdx: index('products_slug_idx').on(table.slug),
     categoryIdx: index('products_category_id_idx').on(table.categoryId),
   }),

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getMerchantStats, type DashboardStats } from '@/lib/admin-stats';
+import { siteUrl } from '@/lib/site';
+import CopyButton from '@/components/CopyButton';
 import { getProfile } from '@/lib/admin-merchant';
 
 export default function AdminDashboardPage() {
@@ -30,6 +32,27 @@ export default function AdminDashboardPage() {
     return (
       <div className="space-y-4">
         <div className="h-8 w-48 bg-gray-100 rounded animate-pulse" />
+        {slug && (
+          <section className="mb-6 rounded-xl border border-gray-200 bg-white p-5">
+            <h2 className="font-bold">لینک ویترین شما</h2>
+            <p dir="ltr" className="text-left break-all text-gray-700 mt-2 select-all">
+              {siteUrl.origin}/stores/{slug}
+            </p>
+            <CopyButton label="کپی لینک ویترین" value={siteUrl.origin + '/stores/' + slug} />
+            {stats?.totalProducts === 0 && (
+              <p className="text-sm leading-7 text-gray-700">
+                هنوز کالایی ندارید.{' '}
+                <Link className="dl-under" href="/admin/products/new">
+                  اولین محصول را بسازید
+                </Link>
+                ، عکس را در بخش ویرایش اضافه کنید و بعد «انتشار» را بزنید.
+              </p>
+            )}
+            <Link className="dl-textlink" href="/admin/orders">
+              بررسی درخواست‌های سفارش
+            </Link>
+          </section>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="h-28 bg-gray-100 rounded-lg animate-pulse" />
@@ -43,7 +66,10 @@ export default function AdminDashboardPage() {
     return (
       <div>
         <h1 className="text-2xl font-bold text-gray-900 mb-6">داشبورد</h1>
-        <div className="p-4 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
+        <div
+          role="alert"
+          className="p-4 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm"
+        >
           {error}
         </div>
       </div>
@@ -58,6 +84,7 @@ export default function AdminDashboardPage() {
           <Link
             href={`/stores/${slug}`}
             target="_blank"
+            rel="noopener noreferrer"
             className="text-sm px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center gap-2"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -11,6 +11,6 @@ import { StorageService } from '../../shared/services/storage/storage.service';
   imports: [DatabaseModule, AuthModule],
   controllers: [MediaController],
   providers: [MediaService, AuditService, StorageService],
-  exports: [MediaService],
+  exports: [MediaService, StorageService],
 })
 export class MediaModule {}

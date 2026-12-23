@@ -28,9 +28,16 @@ export default function Breadcrumbs() {
   const items: BreadcrumbItem[] = [{ label: 'خانه', href: '/' }];
 
   segments.forEach((segment, i) => {
+    if ((segments[0] === 'categories' || segments[0] === 'products') && i === 0) return;
+    if (segments[0] === 'stores' && (i === 0 || (i === 2 && segment === 'products'))) return;
     const href = '/' + segments.slice(0, i + 1).join('/');
     const isLast = i === segments.length - 1;
-    const label = ROUTE_LABELS[segment] || decodeURIComponent(segment);
+    let label = ROUTE_LABELS[segment] || segment;
+    try {
+      label = decodeURIComponent(label);
+    } catch {
+      label = 'صفحه';
+    }
 
     if (isLast) {
       items.push({ label });
@@ -40,8 +47,8 @@ export default function Breadcrumbs() {
   });
 
   return (
-    <nav aria-label="breadcrumb" className="mb-4">
-      <ol className="flex items-center gap-1 text-sm text-gray-500 flex-wrap">
+    <nav aria-label="مسیر صفحه" className="mb-4">
+      <ol className="flex items-center gap-1 text-sm text-gray-500 flex-wrap break-all">
         {items.map((item, i) => (
           <li key={i} className="flex items-center gap-1">
             {i > 0 && <span className="text-gray-300">/</span>}
