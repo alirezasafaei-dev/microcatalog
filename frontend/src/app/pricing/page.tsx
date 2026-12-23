@@ -19,15 +19,27 @@ export default async function PricingPage() {
   } catch {
     // Do not display hard-coded or stale offers when the plan service is unavailable.
   }
+  const launch = plans.find((plan) => plan.code === 'launch' && plan.launchEndsAt);
   return (
     <PageIntro
       label="تعرفه‌ها"
       title="ظرفیت هر ویترین"
       wide
-      intro="تعداد محصولات و فضای تصاویر هر طرح را مقایسه کنید. دسترسی فروشندگان فعلاً دعوتی و محدود به مالک است."
+      intro="تعداد محصولات و فضای تصاویر هر طرح را بررسی کنید."
     >
       <div className="dl-note">
-        این تعرفه‌ها برای اطلاع از ظرفیت طرح‌هاست. ثبت‌نام عمومی، خرید و ارتقای آنلاین غیرفعال است.
+        {launch && launch.launchEndsAt ? (
+          <p>
+            تمام امکانات فعلی برای همهٔ فروشندگان رایگان است. پایان دوره:{' '}
+            {new Intl.DateTimeFormat('fa-IR', {
+              dateStyle: 'long',
+              timeZone: 'Asia/Tehran',
+            }).format(new Date(launch.launchEndsAt))}{' '}
+            (به وقت ایران). بعد از پایان دوره هیچ پرداخت خودکاری انجام نمی‌شود.
+          </p>
+        ) : (
+          <p>این تعرفه‌ها برای اطلاع از ظرفیت طرح‌هاست؛ خرید و ارتقای آنلاین فعلاً غیرفعال است.</p>
+        )}
         برای دیدن نمونه ویترین یا پیگیری سفارش هزینه‌ای نمی‌پردازید.
       </div>
       {plans.length ? (

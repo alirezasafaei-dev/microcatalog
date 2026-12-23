@@ -76,6 +76,12 @@ export async function getPublicOrderStatus(trackingCode: string): Promise<Public
   return { status: result.status };
 }
 
+export async function getPendingOrderCount(): Promise<number> {
+  const result = await fetchAuthApi<{ pending: number }>('/admin/orders/pending-count');
+  if (!Number.isSafeInteger(result.pending) || result.pending < 0)
+    throw new Error('شمارنده درخواست‌ها معتبر نیست.');
+  return result.pending;
+}
 export function getAdminOrders(page = 1, limit = 20): Promise<AdminOrderList> {
   return fetchAuthApi<AdminOrderList>(`/admin/orders?page=${page}&limit=${limit}`);
 }

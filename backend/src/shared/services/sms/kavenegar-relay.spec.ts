@@ -15,10 +15,18 @@ function accepted() {
   return Response.json({ return: { status: 200 }, entries: [{ messageid: 1, status: 5 }] });
 }
 
-async function socketTest(send: jest.Mock, exercise: (client: RelaySmsProvider) => Promise<void>) {
+async function socketTest(
+  send: jest.Mock,
+  exercise: (client: RelaySmsProvider) => Promise<void>,
+  invitePhones: string[] = [],
+  publicDailyLimit?: number,
+) {
   const id = 'mc-sms-' + randomUUID();
   const socket = process.platform === 'win32' ? '\\\\.\\pipe\\' + id : join(tmpdir(), id + '.sock');
-  const server = createKavenegarRelay(settings, send);
+  const server = createKavenegarRelay(
+    { ...settings, ...({ invitePhones, publicDailyLimit } as Record<string, unknown>) },
+    send,
+  );
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(socket, resolve);
@@ -65,6 +73,38 @@ describe('private Kavenegar relay', () => {
     });
   });
 
+  it('accepts precisely an explicitly invited recipient and never sends to another number', async () => {
+    const send = jest.fn<Promise<Response>, [string, RequestInit]>(async () => accepted());
+    await socketTest(
+      send,
+      async (client) => {
+        await expect(client.sendOtp('+989000000073', otp)).rejects.toMatchObject({ status: 503 });
+        expect(send).not.toHaveBeenCalled();
+        await client.sendOtp('+989000000072', otp);
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(Object.fromEntries(send.mock.calls[0][1].body as URLSearchParams)).toMatchObject({
+          receptor: '09000000072',
+        });
+        await expect(client.sendOtp(settings.ownerPhone, otp)).rejects.toMatchObject({
+          status: 429,
+        });
+      },
+      ['+989000000072'],
+    );
+  });
+  it('public mode accepts a valid new phone but enforces the rolling daily send budget', async () => {
+    const send = jest.fn<Promise<Response>, [string, RequestInit]>(async () => accepted());
+    await socketTest(
+      send,
+      async (client) => {
+        await client.sendOtp('+989000000074', otp);
+        await expect(client.sendOtp('+989000000075', otp)).rejects.toMatchObject({ status: 429 });
+        expect(send).toHaveBeenCalledTimes(1);
+      },
+      [],
+      1,
+    );
+  });
   it.each([
     ['HTTP error', () => new Response('provider detail', { status: 418 })],
     ['provider rejection', () => Response.json({ return: { status: 424 } })],

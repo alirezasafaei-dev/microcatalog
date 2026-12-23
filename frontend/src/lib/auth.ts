@@ -40,10 +40,13 @@ function deleteCookie(name: string): void {
   document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure`;
 }
 
-export async function requestOtp(phone: string): Promise<{ success: boolean; message: string }> {
+export async function requestOtp(
+  phone: string,
+  options?: { register: boolean; acceptedTerms: boolean },
+): Promise<{ success: boolean; message: string }> {
   return fetchApi<{ success: boolean; message: string }>('/auth/otp/request', {
     method: 'POST',
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify({ phone, ...options }),
   });
 }
 

@@ -71,6 +71,13 @@
       "when": 1797962400000,
       "tag": "0009_support_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798052400000,
+      "tag": "0010_public_registration",
+      "breakpoints": true
     }
   ]
 }

@@ -8,11 +8,11 @@ export default function Guide() {
     <PageIntro
       label="راهنمای شروع"
       title="اولین ویترین خود را بسازید"
-      intro="برای شروع، یک عکس واضح، قیمت به ریال و توضیح کوتاهی از اولین کالا آماده کنید. در حال حاضر فقط حساب دعوت‌شدهٔ مالک به پنل دسترسی دارد."
+      intro="برای شروع، یک عکس واضح، قیمت به ریال و توضیح کوتاهی از اولین کالا آماده کنید."
     >
       <ol className="dl-steps">
         <li>
-          <h2>با شمارهٔ دعوت‌شده وارد شوید</h2>
+          <h2>با شمارهٔ موبایل وارد شوید</h2>
           <p>
             در{' '}
             <Link href="/admin/login" prefetch={false}>
@@ -65,7 +65,9 @@ export default function Guide() {
       </ol>
       <div className="dl-note">
         اگر هنوز دعوت نشده‌اید، <Link href="/showcase">نمونه ویترین</Link> بدون ورود باز می‌شود.
-        ثبت‌نام عمومی و پرداخت آنلاین غیرفعال‌اند.
+        {process.env.NEXT_PUBLIC_DOKANLINK_PUBLIC_SIGNUP === 'true'
+          ? 'ثبت‌نام عمومی فعال است؛ پرداخت آنلاین غیرفعال است.'
+          : 'ثبت‌نام عمومی و پرداخت آنلاین غیرفعال‌اند.'}
       </div>
       <div className="dl-end">
         <TextLink href="/admin/login">ورود فروشنده</TextLink>

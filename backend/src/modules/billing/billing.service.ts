@@ -7,7 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, count, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
@@ -17,6 +17,7 @@ import {
   products,
   merchantMembers,
   merchantInvites,
+  mediaObjects,
 } from '../../shared/database/schema';
 import { PaymentService } from '../../shared/services/payment/payment.service';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
@@ -38,7 +39,30 @@ export class BillingService {
     private readonly configService: ConfigService,
   ) {}
 
+  private getLaunchOffer() {
+    const configured = this.configService.get<string>('DOKANLINK_FREE_LAUNCH_UNTIL');
+    if (!configured) return null;
+    const end = new Date(configured);
+    if (!Number.isFinite(end.getTime()) || end.toISOString() !== configured) {
+      throw new Error('Invalid DOKANLINK_FREE_LAUNCH_UNTIL; use an ISO UTC timestamp');
+    }
+    if (end.getTime() <= Date.now()) return null;
+    return {
+      code: 'launch',
+      name: 'دورهٔ آغاز فعالیت',
+      priceMonthlyToman: 0,
+      productLimit: 20,
+      storageLimitMb: 50,
+      teamLimit: 1,
+      description: 'تمام امکانات فعلی فروشگاه تا پایان دوره رایگان است؛ حداکثر ۲۰ محصول.',
+      formattedPrice: 'رایگان',
+      launchEndsAt: end.toISOString(),
+    };
+  }
+
   async listPublicPlans() {
+    const launch = this.getLaunchOffer();
+    if (launch) return [launch];
     const db = this.databaseService.getDb();
     const rows = await db
       .select()
@@ -57,8 +81,10 @@ export class BillingService {
     }));
   }
 
-  async getActiveSubscription(merchantId: string) {
-    const db = this.databaseService.getDb();
+  async getActiveSubscription(
+    merchantId: string,
+    db: Pick<DatabaseService['db'], 'select'> = this.databaseService.getDb(),
+  ) {
     const now = new Date();
 
     const rows = await db
@@ -104,8 +130,9 @@ export class BillingService {
 
   async getBillingCurrent(merchantId: string) {
     const db = this.databaseService.getDb();
+    const launch = this.getLaunchOffer();
     const active = await this.getActiveSubscription(merchantId);
-    const plan = active?.plan;
+    const plan = launch ?? active?.plan;
 
     const [productCountRow] = await db
       .select({ total: count() })
@@ -130,7 +157,7 @@ export class BillingService {
       .limit(20);
 
     const productCount = productCountRow?.total ?? 0;
-    const productLimit = plan?.productLimit ?? null;
+    const productLimit = plan ? plan.productLimit : PLANS.free.productLimit;
 
     return {
       plan: plan
@@ -148,18 +175,25 @@ export class BillingService {
             productLimit: PLANS.free.productLimit,
             storageLimitMb: PLANS.free.storageLimitMb,
           },
-      subscription: active
+      subscription: launch
         ? {
-            status: active.subscription.status,
-            currentPeriodStart: active.subscription.currentPeriodStart.toISOString(),
-            currentPeriodEnd: active.subscription.currentPeriodEnd.toISOString(),
+            status: 'ACTIVE',
+            currentPeriodStart: new Date(
+              Date.parse(launch.launchEndsAt) - 30 * 86400000,
+            ).toISOString(),
+            currentPeriodEnd: launch.launchEndsAt,
           }
-        : null,
+        : active
+          ? {
+              status: active.subscription.status,
+              currentPeriodStart: active.subscription.currentPeriodStart.toISOString(),
+              currentPeriodEnd: active.subscription.currentPeriodEnd.toISOString(),
+            }
+          : null,
       usage: {
         productCount,
         productLimit,
-        productsRemaining:
-          productLimit === null ? null : Math.max(0, productLimit - productCount),
+        productsRemaining: productLimit === null ? null : Math.max(0, productLimit - productCount),
       },
       invoices: invoiceRows.map((row) => ({
         id: row.id,
@@ -219,13 +253,18 @@ export class BillingService {
     }
   }
 
-  async assertCanCreateProduct(merchantId: string): Promise<void> {
-    const active = await this.getActiveSubscription(merchantId);
-    const productLimit = active?.plan.productLimit;
-
-    if (productLimit === null || productLimit === undefined) return;
-
-    const db = this.databaseService.getDb();
+  async assertCanCreateProduct(
+    merchantId: string,
+    db: Pick<DatabaseService['db'], 'select'> = this.databaseService.getDb(),
+  ): Promise<void> {
+    const launch = this.getLaunchOffer();
+    const active = launch ? null : await this.getActiveSubscription(merchantId, db);
+    const productLimit = launch
+      ? launch.productLimit
+      : active
+        ? active.plan.productLimit
+        : PLANS.free.productLimit;
+    if (productLimit === null) return;
     const [row] = await db
       .select({ total: count() })
       .from(products)
@@ -234,14 +273,46 @@ export class BillingService {
     if ((row?.total ?? 0) >= productLimit) {
       throw new BadRequestException({
         code: ErrorCode.PLAN_LIMIT_EXCEEDED,
-        message: `Product limit reached (${productLimit}). Please upgrade your plan.`,
+        message: `سقف ${productLimit} محصول این فروشگاه تکمیل شده است. برای افزایش ظرفیت با پشتیبانی تماس بگیرید.`,
         details: { limit: productLimit, current: row?.total ?? 0 },
       });
     }
   }
 
+  async assertCanUploadMedia(
+    merchantId: string,
+    bytes: number,
+    db: Pick<DatabaseService['db'], 'select'>,
+  ): Promise<void> {
+    const launch = this.getLaunchOffer();
+    const active = launch ? null : await this.getActiveSubscription(merchantId, db);
+    const mb = launch?.storageLimitMb ?? active?.plan.storageLimitMb ?? PLANS.free.storageLimitMb;
+    const [usage] = await db
+      .select({ total: sql<string>`coalesce(sum(${mediaObjects.sizeBytes}), 0)::bigint` })
+      .from(mediaObjects)
+      .where(and(eq(mediaObjects.merchantId, merchantId), ne(mediaObjects.status, 'deleted')));
+    if (Number(usage.total) + bytes > mb * 1024 * 1024) {
+      throw new BadRequestException({
+        code: ErrorCode.PLAN_LIMIT_EXCEEDED,
+        message: 'فضای تصاویر این فروشگاه تکمیل شده است. ابتدا تصاویر غیرضروری را حذف کنید.',
+      });
+    }
+    if (this.configService.get('DOKANLINK_PUBLIC_SIGNUP') === 'true') {
+      const ceiling = Number(this.configService.get('DOKANLINK_UPLOAD_TOTAL_MB', '4096'));
+      if (!Number.isSafeInteger(ceiling) || ceiling < 50 || ceiling > 32768) {
+        throw new ServiceUnavailableException('بارگذاری تصویر موقتاً در دسترس نیست.');
+      }
+      const [all] = await db
+        .select({ total: sql<string>`coalesce(sum(${mediaObjects.sizeBytes}), 0)::bigint` })
+        .from(mediaObjects)
+        .where(ne(mediaObjects.status, 'deleted'));
+      if (Number(all.total) + bytes > ceiling * 1024 * 1024) {
+        throw new ServiceUnavailableException('ظرفیت بارگذاری تصاویر موقتاً تکمیل شده است.');
+      }
+    }
+  }
   private requireCheckoutEnabled() {
-    if (this.configService.get('BILLING_CHECKOUT_ENABLED') === 'false') {
+    if (this.getLaunchOffer() || this.configService.get('BILLING_CHECKOUT_ENABLED') === 'false') {
       throw new ServiceUnavailableException('Online payments are unavailable');
     }
   }

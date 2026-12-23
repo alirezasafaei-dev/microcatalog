@@ -34,7 +34,11 @@ export default function OnboardingPage() {
           return;
         }
         setDisplayName(status.displayName.startsWith('فروشگاه ') ? '' : status.displayName);
-        setSlug(status.slug.startsWith('merchant-') ? '' : status.slug);
+        setSlug(
+          status.slug.startsWith('merchant-') || status.slug.startsWith('pending-')
+            ? ''
+            : status.slug,
+        );
         setBio(status.bio ?? '');
       } catch (err) {
         setError(err instanceof Error ? err.message : 'خطا در بارگذاری');
@@ -77,7 +81,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-lg bg-white rounded-lg shadow-md p-6">
         <h1 className="text-xl font-bold text-gray-900 mb-2">راه‌اندازی فروشگاه</h1>
-        <p className="text-sm text-gray-600 mb-6">نام و نشانی فروشگاه دعوت‌شده را بررسی کنید.</p>
+        <p className="text-sm text-gray-600 mb-6">نام و نشانی فروشگاه خود را وارد کنید.</p>
 
         {error && (
           <div role="alert" className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">

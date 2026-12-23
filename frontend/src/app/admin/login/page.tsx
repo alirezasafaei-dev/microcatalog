@@ -37,7 +37,13 @@ export default function AdminLoginPage() {
     <main className="dl-auth">
       <AuthForm
         title="ورود فروشنده"
-        subtitle="ورود دعوتی است. در این مرحله فقط شمارهٔ مالک فعال است."
+        allowRegistration={process.env.NEXT_PUBLIC_DOKANLINK_PUBLIC_SIGNUP === 'true'}
+        initialRegistration={searchParams.get('signup') === '1'}
+        subtitle={
+          process.env.NEXT_PUBLIC_DOKANLINK_PUBLIC_SIGNUP === 'true'
+            ? 'با شمارهٔ موبایل وارد شوید یا فروشگاه جدید بسازید.'
+            : 'ورود دعوتی است. در این مرحله فقط شمارهٔ مالک فعال است.'
+        }
         footer={
           <Link href="/support" className="dl-under">
             برای ورود کمک می‌خواهم

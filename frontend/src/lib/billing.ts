@@ -9,6 +9,7 @@ export interface PublicPlan {
   storageLimitMb: number;
   description: string;
   formattedPrice: string;
+  launchEndsAt?: string;
 }
 
 export interface BillingCurrent {

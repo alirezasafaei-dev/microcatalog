@@ -60,6 +60,7 @@ export default function AdminOrdersPage(): JSX.Element {
     setError('');
     try {
       await updateAdminOrderStatus(order.id, status);
+      window.dispatchEvent(new Event('dokanlink:orders-updated'));
     } catch {
       // A timeout may occur after a decision commits. Reconcile before offering another decision.
       await load();

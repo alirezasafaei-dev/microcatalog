@@ -1,5 +1,5 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, count, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import type { DatabaseService } from '../../shared/database/database.service';
 import { merchantMembers, merchants, otpChallenges, users } from '../../shared/database/schema';
@@ -43,11 +43,50 @@ export async function issueMemberCode(
   db: Db,
   phone: string,
   deliver: (phone: string, code: string) => Promise<void>,
+  options: { register?: boolean; dailyLimit?: number } = {},
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    // Concurrent requests for this member must share one cooldown and one active challenge.
-    await tx.select({ id: users.id }).from(users).where(eq(users.phone, phone)).for('update');
-    await authorizedTenant(tx, phone);
+    // Lock an unknown phone too, before there is a user row.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${phone}, 42))`);
+    const [existing] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.phone, phone))
+      .for('update');
+    let purpose = 'login';
+    if (!existing && options.register) {
+      // A legacy or suspended merchant must never be replaced by a new account.
+      const [legacy] = await tx
+        .select({ id: merchants.id })
+        .from(merchants)
+        .where(eq(merchants.phone, phone));
+      if (legacy)
+        throw new UnauthorizedException({
+          code: ErrorCode.AUTH_MEMBERSHIP_REQUIRED,
+          message: 'Account is unavailable',
+        });
+      purpose = 'signup';
+    } else {
+      await authorizedTenant(tx, phone);
+    }
+    if (options.dailyLimit !== undefined) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(7928610)`);
+      const since = new Date(Date.now() - 86400000);
+      const [daily] = await tx
+        .select({ total: count() })
+        .from(otpChallenges)
+        .where(gt(otpChallenges.createdAt, since));
+      const [perPhone] = await tx
+        .select({ total: count() })
+        .from(otpChallenges)
+        .where(and(eq(otpChallenges.phone, phone), gt(otpChallenges.createdAt, since)));
+      if (daily.total >= options.dailyLimit || perPhone.total >= 5) {
+        throw new BadRequestException({
+          code: ErrorCode.OTP_RATE_LIMITED,
+          message: 'سقف ارسال کد تکمیل شده است. کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }
     const [recent] = await tx
       .select({ id: otpChallenges.id })
       .from(otpChallenges)
@@ -72,6 +111,7 @@ export async function issueMemberCode(
       .where(and(eq(otpChallenges.phone, phone), isNull(otpChallenges.consumedAt)));
     await tx.insert(otpChallenges).values({
       phone,
+      purpose,
       otpHash,
       expiresAt: new Date(Date.now() + 5 * 60_000),
       attemptCount: 0,

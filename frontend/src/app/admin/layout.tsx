@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { isAuthenticated, logout, getSession, isPlatformAdmin } from '@/lib/auth';
 import { supportAccess } from '@/lib/support';
 import ToastContainer, { showToast } from '@/components/Toast';
+import PendingOrdersBadge from '@/components/PendingOrdersBadge';
 
 const navItems = [
   {
@@ -166,6 +167,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     />
                   </svg>
                   {item.label}
+                  {item.href === '/admin/orders' && <PendingOrdersBadge />}
                 </Link>
               );
             })}

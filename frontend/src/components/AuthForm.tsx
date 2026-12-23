@@ -10,26 +10,39 @@ interface AuthFormProps {
   subtitle?: string;
   onSuccess: () => void;
   footer?: React.ReactNode;
+  allowRegistration?: boolean;
+  initialRegistration?: boolean;
 }
 
-export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFormProps) {
+export default function AuthForm({
+  title,
+  subtitle,
+  onSuccess,
+  footer,
+  allowRegistration = false,
+  initialRegistration = false,
+}: AuthFormProps) {
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [register, setRegister] = useState(allowRegistration && initialRegistration);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleRequestOtp = async (e: FormEvent) => {
     e.preventDefault();
-    if (loading || !phone.trim()) return;
+    if (loading || !phone.trim() || (register && !acceptedTerms)) return;
     setLoading(true);
     setError('');
     try {
-      const response = await requestOtp(phone);
+      const response = register
+        ? await requestOtp(phone, { register: true, acceptedTerms })
+        : await requestOtp(phone);
       if (!response.success) throw new Error();
       setStep('otp');
     } catch {
-      setError('ارسال کد انجام نشد. شماره و دسترسی دعوت را بررسی کنید و کمی بعد دوباره تلاش کنید.');
+      setError('ارسال کد انجام نشد. شماره و اتصال را بررسی کنید و کمی بعد دوباره تلاش کنید.');
     } finally {
       setLoading(false);
     }
@@ -55,6 +68,19 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
       <h1 className="text-xl font-bold text-center text-gray-900 mb-2">{title}</h1>
       {subtitle && <p className="text-sm text-center text-gray-600 mb-6">{subtitle}</p>}
 
+      {allowRegistration && step === 'phone' && (
+        <button
+          type="button"
+          className="mb-4 w-full rounded border border-blue-200 p-2 text-blue-700"
+          onClick={() => {
+            setRegister(!register);
+            setAcceptedTerms(false);
+            setError('');
+          }}
+        >
+          {register ? 'قبلاً حساب دارم' : 'ساخت فروشگاه جدید'}
+        </button>
+      )}
       {error && (
         <div role="alert" className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">
           {error}
@@ -82,9 +108,29 @@ export default function AuthForm({ title, subtitle, onSuccess, footer }: AuthFor
           <p className="text-sm text-gray-600">
             کد ورود با پیامک ارسال می‌شود و پنج دقیقه اعتبار دارد.
           </p>
+          {register && (
+            <label className="flex gap-2 items-start text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(event) => setAcceptedTerms(event.target.checked)}
+                required
+              />
+              <span>
+                <a href="/terms" target="_blank" rel="noreferrer" className="underline">
+                  شرایط استفاده
+                </a>{' '}
+                و{' '}
+                <a href="/privacy" target="_blank" rel="noreferrer" className="underline">
+                  حریم خصوصی
+                </a>{' '}
+                را خوانده‌ام و می‌پذیرم.
+              </span>
+            </label>
+          )}
           <button
             type="submit"
-            disabled={loading || !phone.trim()}
+            disabled={loading || !phone.trim() || (register && !acceptedTerms)}
             className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
           >
             {loading ? 'در حال ارسال…' : 'ارسال کد ورود'}

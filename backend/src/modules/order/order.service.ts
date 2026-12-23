@@ -169,6 +169,14 @@ export class OrderService {
       .orderBy(desc(orderRequests.createdAt), desc(orderRequests.id));
   }
 
+  async pendingCount(merchantId: string) {
+    const [row] = await this.database
+      .getDb()
+      .select({ pending: count() })
+      .from(orderRequests)
+      .where(and(eq(orderRequests.merchantId, merchantId), eq(orderRequests.status, 'pending')));
+    return { pending: row.pending };
+  }
   async list(merchantId: string, { page = 1, limit = 20 }: PaginationDto) {
     const [items, [{ total }]] = await Promise.all([
       this.panelQuery(merchantId)

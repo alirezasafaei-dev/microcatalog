@@ -48,7 +48,11 @@ export class AuthController {
     @Req() req: Request,
   ): Promise<BaseResponseDto<{ success: boolean; message: string }>> {
     requireBrowserOrigin(req);
-    const result = await this.authService.requestOtp(otpRequestDto.phone);
+    const result = await this.authService.requestOtp(
+      otpRequestDto.phone,
+      otpRequestDto.register === true,
+      otpRequestDto.acceptedTerms === true,
+    );
     return new BaseResponseDto(result);
   }
 

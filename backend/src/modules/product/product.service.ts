@@ -53,66 +53,75 @@ export class ProductService {
     merchantId: string,
     createProductDto: CreateProductDto,
   ): Promise<ProductResponseDto> {
-    await this.billingService.assertCanCreateProduct(merchantId);
-
     const db = this.databaseService.getDb();
+    const newProduct = await db.transaction(async (tx) => {
+      // Serialize capacity checks and inserts for the same merchant only.
+      await tx
+        .select({ id: merchants.id })
+        .from(merchants)
+        .where(eq(merchants.id, merchantId))
+        .for('update');
+      await this.billingService.assertCanCreateProduct(merchantId, tx);
 
-    // Check slug uniqueness
-    const existingProduct = await db
-      .select()
-      .from(products)
-      .where(and(eq(products.merchantId, merchantId), eq(products.slug, createProductDto.slug)))
-      .limit(1);
-
-    if (existingProduct.length > 0) {
-      throw new ConflictException({
-        code: ErrorCode.CONFLICT,
-        message: 'Product with this slug already exists',
-        details: { field: 'slug' },
-      });
-    }
-
-    // Validate category if provided
-    if (createProductDto.categoryId) {
-      const category = await db
+      // Check slug uniqueness
+      const existingProduct = await tx
         .select()
-        .from(categories)
-        .where(
-          and(
-            eq(categories.id, createProductDto.categoryId),
-            eq(categories.merchantId, merchantId),
-          ),
-        )
+        .from(products)
+        .where(and(eq(products.merchantId, merchantId), eq(products.slug, createProductDto.slug)))
         .limit(1);
 
-      if (category.length === 0) {
-        throw new BadRequestException({
-          code: ErrorCode.VALIDATION_ERROR,
-          message: 'Category not found or does not belong to this merchant',
-          details: { field: 'categoryId' },
+      if (existingProduct.length > 0) {
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'Product with this slug already exists',
+          details: { field: 'slug' },
         });
       }
-    }
 
-    // Insert product
-    const [newProduct] = await db
-      .insert(products)
-      .values({
-        merchantId,
-        title: createProductDto.title,
-        slug: createProductDto.slug,
-        summary: createProductDto.summary,
-        description: createProductDto.description,
-        categoryId: createProductDto.categoryId,
-        priceText: `${createProductDto.priceAmount} ${createProductDto.priceCurrency}`,
-        availabilityStatus: createProductDto.availabilityStatus ?? 'in_stock',
-        attributes: createProductDto.attributes
-          ? JSON.stringify(createProductDto.attributes)
-          : null,
-        seo: createProductDto.seo ? JSON.stringify(createProductDto.seo) : null,
-        status: 'draft',
-      })
-      .returning();
+      // Validate category if provided
+      if (createProductDto.categoryId) {
+        const category = await tx
+          .select()
+          .from(categories)
+          .where(
+            and(
+              eq(categories.id, createProductDto.categoryId),
+              eq(categories.merchantId, merchantId),
+            ),
+          )
+          .limit(1);
+
+        if (category.length === 0) {
+          throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'Category not found or does not belong to this merchant',
+            details: { field: 'categoryId' },
+          });
+        }
+      }
+
+      // Insert product
+      const [created] = await tx
+        .insert(products)
+        .values({
+          merchantId,
+          title: createProductDto.title,
+          slug: createProductDto.slug,
+          summary: createProductDto.summary,
+          description: createProductDto.description,
+          categoryId: createProductDto.categoryId,
+          priceText: `${createProductDto.priceAmount} ${createProductDto.priceCurrency}`,
+          availabilityStatus: createProductDto.availabilityStatus ?? 'in_stock',
+          attributes: createProductDto.attributes
+            ? JSON.stringify(createProductDto.attributes)
+            : null,
+          seo: createProductDto.seo ? JSON.stringify(createProductDto.seo) : null,
+          status: 'draft',
+        })
+        .returning();
+
+      return created;
+    });
 
     this.logger.log(`Created product ${newProduct.id} for merchant ${merchantId}`);
 

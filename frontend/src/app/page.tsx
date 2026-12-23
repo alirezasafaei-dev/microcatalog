@@ -50,7 +50,16 @@ export default function HomePage() {
               چطور کار می‌کند؟
             </Link>
           </div>
-          <small>ورود فروشندگان فعلاً دعوتی است. خریدار به حساب نیاز ندارد.</small>
+          {process.env.NEXT_PUBLIC_DOKANLINK_PUBLIC_SIGNUP === 'true' ? (
+            <>
+              <Link className="dl-btn" href="/signup">
+                ساخت فروشگاه رایگان <SiteIcon name="arrow" />
+              </Link>
+              <small>خریدار به حساب نیاز ندارد.</small>
+            </>
+          ) : (
+            <small>ورود فروشندگان فعلاً دعوتی است. خریدار به حساب نیاز ندارد.</small>
+          )}
         </div>
         <ShopPreview />
       </div>
@@ -87,7 +96,7 @@ export default function HomePage() {
           <div className="dl-kicker">برای فروشنده</div>
           <h2>از اولین عکس تا اولین درخواست</h2>
           <p>
-            با حساب دعوت‌شده وارد شوید. راهنمای شروع، ساخت ویترین و انتشار اولین محصول را قدم‌به‌قدم
+            با شمارهٔ موبایل وارد شوید. راهنمای شروع، ساخت ویترین و انتشار اولین محصول را قدم‌به‌قدم
             نشان می‌دهد.
           </p>
         </div>

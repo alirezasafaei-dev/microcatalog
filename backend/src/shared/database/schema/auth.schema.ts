@@ -7,6 +7,7 @@ export const otpChallenges = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     phone: varchar('phone', { length: 32 }).notNull(),
+    purpose: varchar('purpose', { length: 16 }).notNull().default('login'),
     otpHash: text('otp_hash').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     attemptCount: integer('attempt_count').notNull().default(0),

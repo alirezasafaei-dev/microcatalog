@@ -57,6 +57,11 @@ export class AdminOrderController {
     return this.orders.list(req.merchantId, query);
   }
 
+  @Get('pending-count')
+  @Header('Cache-Control', 'private, no-store')
+  pendingCount(@Req() req: { merchantId: string }) {
+    return this.orders.pendingCount(req.merchantId);
+  }
   @Get('export.pdf')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   async downloadPdf(@Req() req: { merchantId: string }, @Res() res: Response) {

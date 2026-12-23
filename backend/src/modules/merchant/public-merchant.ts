@@ -29,6 +29,7 @@ export function publicMerchant() {
     eq(merchants.isActive, true),
     eq(merchants.status, 'active'),
     excludesLogin(merchants.slug),
+    sql`(${merchants.onboardingCompletedAt} IS NOT NULL OR ${merchants.slug} NOT LIKE 'pending-%')`,
   );
 }
 

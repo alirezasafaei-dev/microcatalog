@@ -1,6 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { eq, and, gt, isNull, desc, sql, lt } from 'drizzle-orm';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { authorizedTenant, issueMemberCode } from './member-code';
 import { DatabaseService } from '../../shared/database/database.service';
 import {
@@ -9,6 +15,8 @@ import {
   merchants,
   users,
   merchantMembers,
+  merchantSettings,
+  auditEvents,
 } from '../../shared/database/schema';
 import { PasswordUtil } from '../../shared/utils/password.util';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
@@ -38,6 +46,7 @@ export class AuthService {
     private readonly databaseService: DatabaseService,
     private readonly smsService: SmsService,
     private readonly billingService: BillingService,
+    private readonly configService: ConfigService,
   ) {}
 
   private generateSessionToken(): string {
@@ -59,17 +68,39 @@ export class AuthService {
     return merchantList.length > 0 ? merchantList[0] : null;
   }
 
-  async requestOtp(phone: string): Promise<{ success: boolean; message: string }> {
-    await issueMemberCode(this.databaseService.getDb(), phone, (recipient, code) =>
-      this.smsService.sendOtp(recipient, code),
-    );
-
-    return {
-      success: true,
-      message: 'OTP sent successfully',
-    };
+  private publicSignupEnabled(): boolean {
+    return this.configService.get('DOKANLINK_PUBLIC_SIGNUP') === 'true';
   }
 
+  async requestOtp(
+    phone: string,
+    register = false,
+    acceptedTerms = false,
+  ): Promise<{ success: boolean; message: string }> {
+    const isPublic = this.publicSignupEnabled();
+    if (register && !isPublic)
+      throw new ServiceUnavailableException('ثبت‌نام عمومی هنوز فعال نیست.');
+    if (register && !acceptedTerms)
+      throw new BadRequestException('برای ثبت‌نام، شرایط استفاده و حریم خصوصی را تأیید کنید.');
+    if (isPublic && !/^\+989\d{9}$/.test(phone))
+      throw new BadRequestException('شمارهٔ موبایل ایران را وارد کنید.');
+    const dailyLimit = isPublic
+      ? Number(this.configService.get('DOKANLINK_PUBLIC_OTP_DAILY_LIMIT', '20'))
+      : undefined;
+    if (
+      dailyLimit !== undefined &&
+      (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 1000)
+    ) {
+      throw new ServiceUnavailableException('ارسال کد موقتاً در دسترس نیست.');
+    }
+    await issueMemberCode(
+      this.databaseService.getDb(),
+      phone,
+      (recipient, code) => this.smsService.sendOtp(recipient, code),
+      { register, dailyLimit },
+    );
+    return { success: true, message: 'OTP sent successfully' };
+  }
   async verifyOtp(
     phone: string,
     otp: string,
@@ -133,27 +164,77 @@ export class AuthService {
       });
     }
 
-    const consumed = await db
-      .update(otpChallenges)
-      .set({ consumedAt: now })
-      .where(
-        and(
-          eq(otpChallenges.id, challenge.id),
-          isNull(otpChallenges.consumedAt),
-          lt(otpChallenges.attemptCount, otpChallenges.maxAttempts),
-          gt(otpChallenges.expiresAt, new Date()),
-        ),
-      )
-      .returning({ id: otpChallenges.id });
+    const { user, merchant, membership } = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${phone}, 42))`);
+      if (challenge.purpose === 'signup' && !this.publicSignupEnabled()) {
+        throw new ServiceUnavailableException('ثبت‌نام عمومی هنوز فعال نیست.');
+      }
+      const consumed = await tx
+        .update(otpChallenges)
+        .set({ consumedAt: now })
+        .where(
+          and(
+            eq(otpChallenges.id, challenge.id),
+            isNull(otpChallenges.consumedAt),
+            lt(otpChallenges.attemptCount, otpChallenges.maxAttempts),
+            gt(otpChallenges.expiresAt, new Date()),
+          ),
+        )
+        .returning({ id: otpChallenges.id });
 
-    if (consumed.length === 0) {
-      throw new UnauthorizedException({
-        code: ErrorCode.OTP_EXPIRED,
-        message: 'OTP has expired or does not exist',
-      });
-    }
+      if (consumed.length === 0) {
+        throw new UnauthorizedException({
+          code: ErrorCode.OTP_EXPIRED,
+          message: 'OTP has expired or does not exist',
+        });
+      }
 
-    const { user, merchant, membership } = await authorizedTenant(db, phone);
+      if (challenge.purpose === 'signup') {
+        const [existing] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.phone, phone));
+        const [legacy] = await tx
+          .select({ id: merchants.id })
+          .from(merchants)
+          .where(eq(merchants.phone, phone));
+        if (existing || legacy || !/^\+989\d{9}$/.test(phone)) {
+          throw new UnauthorizedException({
+            code: ErrorCode.AUTH_MEMBERSHIP_REQUIRED,
+            message: 'با مسیر ورود عادی دوباره تلاش کنید.',
+          });
+        }
+        const [newUser] = await tx
+          .insert(users)
+          .values({ phone, platformRole: 'none', isActive: true })
+          .returning();
+        const [newMerchant] = await tx
+          .insert(merchants)
+          .values({
+            phone,
+            displayName: 'فروشگاه جدید',
+            slug: 'pending-' + randomUUID(),
+            status: 'active',
+            isActive: true,
+          })
+          .returning();
+        await tx
+          .insert(merchantMembers)
+          .values({ userId: newUser.id, merchantId: newMerchant.id, role: 'owner' });
+        await tx.insert(merchantSettings).values({ merchantId: newMerchant.id, theme: 'default' });
+        await tx
+          .insert(auditEvents)
+          .values({
+            actorId: newMerchant.id,
+            actorType: 'merchant',
+            eventType: 'PUBLIC_SIGNUP_VERIFIED',
+            entityType: 'merchant',
+            entityId: newMerchant.id,
+            payloadJson: { consent: 'terms-and-privacy', verified: true },
+          });
+      }
+      return authorizedTenant(tx, phone);
+    });
 
     await this.billingService.ensureFreeSubscription(merchant.id);
     const sessionToken = this.generateSessionToken();

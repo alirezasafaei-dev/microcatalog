@@ -2,14 +2,15 @@
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import sharp from 'sharp';
 import { DatabaseService } from '../../shared/database/database.service';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { mediaObjects, productMedia, products } from '../../shared/database/schema';
+import { mediaObjects, productMedia, products, merchants } from '../../shared/database/schema';
 import { ErrorCode } from '../../shared/enums/error-codes.enum';
 import { MediaUploadDto } from './dto/media-upload.dto';
 import { MediaReorderDto } from './dto/media-reorder.dto';
 import { AuditService, AuditEventType, EntityType } from '../../shared/services/audit.service';
 import { StorageService } from '../../shared/services/storage/storage.service';
+import { BillingService } from '../billing/billing.service';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
@@ -22,6 +23,7 @@ export class MediaService {
     private readonly databaseService: DatabaseService,
     private readonly auditService: AuditService,
     private readonly storageService: StorageService,
+    private readonly billingService: BillingService,
   ) {}
 
   private validateFile(file: Express.Multer.File): void {
@@ -108,41 +110,47 @@ export class MediaService {
     const { buffer, format } = await this.decodeImage(file);
     const objectKey = `products/${productId}/${randomUUID()}.${format}`;
 
+    let saveStarted = false;
+    const mediaObjectId = randomUUID();
     try {
-      // Save file to disk
-      await this.saveFile(objectKey, buffer, file.mimetype);
-
-      // Get current max sort order for product
-      const currentMedia = await this.databaseService
-        .getDb()
-        .select({ sortOrder: productMedia.sortOrder })
-        .from(productMedia)
-        .where(eq(productMedia.productId, productId))
-        .orderBy(desc(productMedia.sortOrder))
-        .limit(1);
-
-      const nextSortOrder =
-        uploadDto.sortOrder ?? (currentMedia.length ? currentMedia[0].sortOrder + 1 : 0);
-
-      // Create media object record
-      const mediaObjectId = randomUUID();
-      await this.databaseService.getDb().transaction(async (tx) => {
-        await tx.insert(mediaObjects).values({
-          id: mediaObjectId,
-          merchantId,
-          objectKey,
-          mimeType: file.mimetype,
-          sizeBytes: buffer.length,
-          status: 'uploaded',
-        });
-
-        // Create product media relation
-        await tx.insert(productMedia).values({
-          id: randomUUID(),
-          productId,
-          mediaId: mediaObjectId,
-          sortOrder: nextSortOrder,
-        });
+      const nextSortOrder = await this.databaseService.getDb().transaction(async (tx) => {
+        await tx
+          .select({ id: merchants.id })
+          .from(merchants)
+          .where(eq(merchants.id, merchantId))
+          .for('update');
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(7928611)`);
+        const [owned] = await tx
+          .select({ id: products.id })
+          .from(products)
+          .where(and(eq(products.id, productId), eq(products.merchantId, merchantId)))
+          .for('update');
+        if (!owned) throw new NotFoundException('Product not found');
+        await this.billingService.assertCanUploadMedia(merchantId, buffer.length, tx);
+        saveStarted = true;
+        await this.saveFile(objectKey, buffer, file.mimetype);
+        const currentMedia = await tx
+          .select({ sortOrder: productMedia.sortOrder })
+          .from(productMedia)
+          .where(eq(productMedia.productId, productId))
+          .orderBy(desc(productMedia.sortOrder))
+          .limit(1);
+        const sortOrder =
+          uploadDto.sortOrder ?? (currentMedia.length ? currentMedia[0].sortOrder + 1 : 0);
+        await tx
+          .insert(mediaObjects)
+          .values({
+            id: mediaObjectId,
+            merchantId,
+            objectKey,
+            mimeType: file.mimetype,
+            sizeBytes: buffer.length,
+            status: 'uploaded',
+          });
+        await tx
+          .insert(productMedia)
+          .values({ id: randomUUID(), productId, mediaId: mediaObjectId, sortOrder });
+        return sortOrder;
       });
 
       // Audit event
@@ -169,7 +177,7 @@ export class MediaService {
       };
     } catch (error) {
       // Clean up file if database operation fails
-      await this.deleteFile(objectKey);
+      if (saveStarted) await this.deleteFile(objectKey);
       throw error;
     }
   }

@@ -6,13 +6,14 @@ import Link from 'next/link';
 import { createCheckout, getBillingCurrent, type BillingCurrent } from '@/lib/billing';
 
 export default function BillingSettingsPage() {
-  const checkoutEnabled = process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED !== 'false';
+  const checkoutConfigured = process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED !== 'false';
   const searchParams = useSearchParams();
   const paymentStatus = searchParams.get('status');
   const [billing, setBilling] = useState<BillingCurrent | null>(null);
   const [loading, setLoading] = useState(true);
   const [upgrading, setUpgrading] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const checkoutEnabled = checkoutConfigured && billing?.plan.code !== 'launch';
 
   const load = async () => {
     try {
@@ -50,7 +51,11 @@ export default function BillingSettingsPage() {
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">صورتحساب و پلن</h1>
-        <p className="text-gray-600 mt-1">{checkoutEnabled ? 'مدیریت اشتراک و پرداخت با زرین‌پال' : 'مدیریت اشتراک. پرداخت آنلاین فعلاً فعال نیست.'}</p>
+        <p className="text-gray-600 mt-1">
+          {checkoutEnabled
+            ? 'مدیریت اشتراک و پرداخت با زرین‌پال'
+            : 'مدیریت اشتراک. پرداخت آنلاین فعلاً فعال نیست.'}
+        </p>
       </div>
 
       {checkoutEnabled && paymentStatus === 'success' && (
@@ -89,18 +94,22 @@ export default function BillingSettingsPage() {
               محصولات: {billing.usage.productCount}
               {billing.usage.productLimit !== null && ` / ${billing.usage.productLimit}`}
             </p>
-            {checkoutEnabled && billing.usage.productsRemaining !== null && billing.usage.productsRemaining <= 1 && (
-              <p className="text-sm text-amber-700 mt-2">
-                نزدیک به سقف پلن هستید.{' '}
-                <button
-                  type="button"
-                  onClick={() => { void handleUpgrade('basic'); }}
-                  className="text-blue-600 hover:underline"
-                >
-                  ارتقا دهید
-                </button>
-              </p>
-            )}
+            {checkoutEnabled &&
+              billing.usage.productsRemaining !== null &&
+              billing.usage.productsRemaining <= 1 && (
+                <p className="text-sm text-amber-700 mt-2">
+                  نزدیک به سقف پلن هستید.{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleUpgrade('basic');
+                    }}
+                    className="text-blue-600 hover:underline"
+                  >
+                    ارتقا دهید
+                  </button>
+                </p>
+              )}
           </div>
 
           {checkoutEnabled && billing.plan.code !== 'pro' && (
@@ -110,21 +119,32 @@ export default function BillingSettingsPage() {
                 <button
                   type="button"
                   disabled={upgrading !== null}
-                  onClick={() => { void handleUpgrade('basic'); }}
+                  onClick={() => {
+                    void handleUpgrade('basic');
+                  }}
                   className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {upgrading === 'basic' ? 'در حال انتقال به درگاه...' : 'ارتقا به پایه — ۱۹۹,۰۰۰ تومان'}
+                  {upgrading === 'basic'
+                    ? 'در حال انتقال به درگاه...'
+                    : 'ارتقا به پایه — ۱۹۹,۰۰۰ تومان'}
                 </button>
               )}
               <button
                 type="button"
                 disabled={upgrading !== null}
-                onClick={() => { void handleUpgrade('pro'); }}
+                onClick={() => {
+                  void handleUpgrade('pro');
+                }}
                 className="w-full py-2 bg-gray-900 text-white rounded-md hover:bg-gray-800 disabled:opacity-50"
               >
-                {upgrading === 'pro' ? 'در حال انتقال به درگاه...' : 'ارتقا به حرفه‌ای — ۴۹۹,۰۰۰ تومان'}
+                {upgrading === 'pro'
+                  ? 'در حال انتقال به درگاه...'
+                  : 'ارتقا به حرفه‌ای — ۴۹۹,۰۰۰ تومان'}
               </button>
-              <Link href="/pricing" className="block text-center text-sm text-blue-600 hover:underline">
+              <Link
+                href="/pricing"
+                className="block text-center text-sm text-blue-600 hover:underline"
+              >
                 مقایسه پلن‌ها
               </Link>
             </div>
@@ -137,8 +157,8 @@ export default function BillingSettingsPage() {
                 {billing.invoices.map((inv) => (
                   <li key={inv.id} className="py-3 flex justify-between text-sm">
                     <span>
-                      {inv.planName} —{' '}
-                      {new Intl.NumberFormat('fa-IR').format(inv.amountToman)} تومان
+                      {inv.planName} — {new Intl.NumberFormat('fa-IR').format(inv.amountToman)}{' '}
+                      تومان
                     </span>
                     <span
                       className={
@@ -149,7 +169,11 @@ export default function BillingSettingsPage() {
                             : 'text-red-600'
                       }
                     >
-                      {inv.status === 'PAID' ? 'پرداخت شده' : inv.status === 'PENDING' ? 'در انتظار' : 'ناموفق'}
+                      {inv.status === 'PAID'
+                        ? 'پرداخت شده'
+                        : inv.status === 'PENDING'
+                          ? 'در انتظار'
+                          : 'ناموفق'}
                     </span>
                   </li>
                 ))}

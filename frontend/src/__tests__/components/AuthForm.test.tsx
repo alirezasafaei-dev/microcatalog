@@ -51,3 +51,16 @@ it('keeps the phone form available when actual delivery fails', async () => {
   expect(screen.queryByLabelText('کد تأیید')).toBeNull();
   expect(verify).not.toHaveBeenCalled();
 });
+
+it('requires acceptance of terms before requesting a code for public signup', async () => {
+  request.mockResolvedValue({ success: true, message: 'sent' });
+  render(<AuthForm title="ورود" onSuccess={() => {}} allowRegistration />);
+  fireEvent.click(screen.getByRole('button', { name: 'ساخت فروشگاه جدید' }));
+  fireEvent.change(screen.getByLabelText('شماره موبایل'), { target: { value: '09000000071' } });
+  const button = screen.getByRole('button', { name: 'ارسال کد ورود' });
+  expect(button).toBeDisabled();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(button);
+  await screen.findByLabelText('کد تأیید');
+  expect(request).toHaveBeenCalledWith('09000000071', { register: true, acceptedTerms: true });
+});

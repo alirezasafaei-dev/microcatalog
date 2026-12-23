@@ -112,6 +112,25 @@ describe('Order request API contract', () => {
     }
   });
 
+  it('shows pending count only to the authorized store and clears it after a decision', async () => {
+    const url = admin + '/pending-count';
+    const pending = async (token: string) =>
+      (await api().get(url).set('Authorization', bearer(token)).expect(200)).body.data as {
+        pending: number;
+      };
+    await api().get(url).expect(401);
+    expect(await pending(tokenA)).toEqual({ pending: 0 });
+    await api().post(submit()).send(payload()).expect(201);
+    expect(await pending(tokenA)).toEqual({ pending: 1 });
+    expect(await pending(tokenB)).toEqual({ pending: 0 });
+    const [row] = await db.select().from(orderRequests).where(eq(orderRequests.merchantId, storeA));
+    await api()
+      .patch(admin + '/' + row.id)
+      .set('Authorization', bearer(tokenA))
+      .send({ status: 'rejected' })
+      .expect(200);
+    expect(await pending(tokenA)).toEqual({ pending: 0 });
+  });
   it('creates one anonymous request with a server snapshot, without reserving inventory', async () => {
     const body = payload({ contactPhone: '۰۹۰۰۰۰۰۰۰۶۳' });
     const result = await api().post(submit()).send(body).expect(201);

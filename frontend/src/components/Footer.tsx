@@ -23,7 +23,11 @@ export default function Footer() {
           ))}
         </div>
         <div className="dl-footnote">
-          <span>ورود فروشندگان دعوتی است. پرداخت آنلاین فعال نیست.</span>
+          <span>
+            {process.env.NEXT_PUBLIC_DOKANLINK_PUBLIC_SIGNUP === 'true'
+              ? 'ثبت‌نام فروشندگان با شماره موبایل. پرداخت آنلاین فعال نیست.'
+              : 'ورود فروشندگان دعوتی است. پرداخت آنلاین فعال نیست.'}
+          </span>
           <span lang="en" dir="ltr">
             DokanLink.ir
           </span>
